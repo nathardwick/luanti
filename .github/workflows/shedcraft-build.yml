@@ -1,0 +1,179 @@
+# ShedCraft: builds the ShedCraft engine for Windows and Mac.
+#
+# Run it by hand (Actions, "Build the ShedCraft engine", Run workflow) to
+# get the four files as a run's artifacts. Push a tag engine-N (engine-1,
+# engine-2, ...) to build them and make the release "ShedCraft engine N".
+# The tag's number must match VERSION_EXTRA in CMakeLists.txt.
+#
+# Made from Luanti's own windows.yml (MinGW 64-bit and its installer) and
+# macos.yml (arm64 and x86_64). Linux waits for issue #264 in ShedCraft.
+# The changes are ShedCraft's: Release builds only, the branding step, the
+# version check, and the release.
+name: Build the ShedCraft engine
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'engine-*'
+
+jobs:
+  check:
+    name: Engine number
+    runs-on: ubuntu-24.04
+    outputs:
+      extra: ${{ steps.number.outputs.extra }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The engine number lives in one place, CMakeLists.txt. A tag
+      # engine-N must agree with it, so a release can't be misnamed.
+      - name: Read the engine number
+        id: number
+        run: |
+          extra=$(sed -nE 's/^set\(VERSION_EXTRA "([^"]*)".*/\1/p' CMakeLists.txt)
+          echo "VERSION_EXTRA is '$extra'"
+          [[ "$extra" =~ ^shedcraft[0-9]+$ ]] || { echo "VERSION_EXTRA must be shedcraftN"; exit 1; }
+          echo "extra=$extra" >> $GITHUB_OUTPUT
+          if [[ "$GITHUB_REF" == refs/tags/engine-* ]]; then
+            want="shedcraft${GITHUB_REF#refs/tags/engine-}"
+            [ "$extra" = "$want" ] || { echo "The tag says $want but CMakeLists.txt says $extra"; exit 1; }
+          fi
+
+      - name: Branding pictures are all there
+        run: shedcraft/apply_branding.sh
+
+  windows:
+    name: Windows (64-bit, zip and installer)
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Branding
+        run: shedcraft/apply_branding.sh
+
+      - name: Install compiler
+        run: |
+          source ./util/ci/common.sh
+          install_mingw_deps 64 true
+          echo 'CMAKE_CXX_COMPILER_LAUNCHER=ccache' >>$GITHUB_ENV
+          sudo ./util/buildbot/download_toolchain.sh /usr
+
+      # The zip keeps its worlds in its own folder (run in place, on by
+      # default on Windows).
+      - name: Build the zip
+        run: |
+          EXISTING_MINETEST_DIR=$PWD ./util/buildbot/buildwin64.sh B
+          mkdir -p artifact
+          cp -v B/build/*.zip artifact/
+
+      - name: Check the zip runs and is ours
+        run: |
+          dest=$(mktemp -d)
+          unzip -q -d "$dest" artifact/*.zip
+          cd "$dest"/luanti-*-win*
+          wine bin/luanti.exe --version | tee version.txt
+          grep -q "${{ needs.check.outputs.extra }}" version.txt
+
+      # The installer uses %APPDATA%\Minetest, like Luanti's own, so it
+      # finds the worlds a player already has.
+      - name: Build the installer
+        run: |
+          EXISTING_MINETEST_DIR=$PWD ./util/buildbot/buildwin64.sh B -DRUN_IN_PLACE=0
+          dest=$(mktemp -d)
+          unzip -q -d "$dest" B/build/*.zip
+          cd "$dest"/luanti-*-nsis
+          makensis -WX -V3 sfx-launcher.nsi
+          cp -v "$dest"/*.exe $GITHUB_WORKSPACE/artifact/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: artifact/*.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: artifact/*.exe
+          if-no-files-found: error
+
+  mac:
+    name: Mac (${{ matrix.arch }})
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x86_64]
+    runs-on: macos-15
+    env:
+      osver: '11.3'
+      xcodever: '16.2'
+      arch: ${{ matrix.arch }}
+      build_type: Release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Branding
+        run: shedcraft/apply_branding.sh
+
+      - name: Install deps
+        run: |
+          mkdir downloads
+          source ./util/ci/common.sh
+          source ./util/ci/macos_sdk.sh
+          install_macos_precompiled_deps $osver $arch
+          install_macos_sdk $osver "$xcodever" downloads
+
+      - name: Build
+        run: |
+          mkdir build
+          cd build
+          export DEPS_DIR=/Users/Shared/macos${osver}_${arch}_deps
+          export USE_XCODE=no
+          ../util/ci/build_macos.sh
+
+      - name: Check it runs and is ours
+        run: |
+          ./build/macos/luanti.app/Contents/MacOS/luanti --version | tee version.txt
+          grep -q "${{ needs.check.outputs.extra }}" version.txt
+
+      # Zipping the .app keeps its file permissions.
+      - name: Zip
+        run: |
+          cd build
+          rm -rf macos
+          cpack -G ZIP -B macos
+          set -- macos/*.zip
+          mv "$1" "${1%.zip}-mac-${arch}.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: ./build/macos/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/engine-')
+    needs: [check, windows, mac]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n="${GITHUB_REF_NAME#engine-}"
+          ls -l files
+          gh release create "$GITHUB_REF_NAME" files/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "ShedCraft engine $n" \
+            --notes "Luanti 5.18.0 with ShedCraft's changes (${{ needs.check.outputs.extra }}). Source: the shedcraft branch at this tag. Licence: LGPL 2.1 or later, as Luanti. Windows: use the installer (.exe); it keeps your worlds where Luanti's does. Mac: arm64 is for Apple silicon, x86_64 for Intel."

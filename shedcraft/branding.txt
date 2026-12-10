@@ -1,0 +1,12 @@
+# ShedCraft's branding: the engine's own pictures that the build swaps
+# for ours.
+#
+# One line per picture: its path in the engine, for example
+#   textures/base/pack/logo.png
+# The build copies shedcraft/branding/<that path> over it. If any picture
+# listed here is missing, the build stops and names every missing one,
+# so a release never goes out half branded.
+#
+# Empty for now: ShedCraft engine 1 uses Luanti's own pictures. The
+# branding job fills this list and decides where the private art comes
+# from.
