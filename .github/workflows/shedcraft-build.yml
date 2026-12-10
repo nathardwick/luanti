@@ -1,12 +1,13 @@
 # ShedCraft: builds the ShedCraft engine for Windows and Mac.
 #
 # Run it by hand (Actions, "Build the ShedCraft engine", Run workflow) to
-# get the four files as a run's artifacts. Push a tag engine-N (engine-1,
+# get the three files as a run's artifacts. Push a tag engine-N (engine-1,
 # engine-2, ...) to build them and make the release "ShedCraft engine N".
 # The tag's number must match VERSION_EXTRA in CMakeLists.txt.
 #
 # Made from Luanti's own windows.yml (MinGW 64-bit and its installer) and
-# macos.yml (arm64 and x86_64). Linux waits for issue #264 in ShedCraft.
+# macos.yml (Apple silicon only: the Intel Mac build is dropped for now,
+# ShedCraft's docs/dev/ENGINE.md). Linux waits for issue #264 in ShedCraft.
 # The changes are ShedCraft's: Release builds only, the branding step, the
 # version check, and the release.
 name: Build the ShedCraft engine
@@ -99,18 +100,17 @@ jobs:
           path: artifact/*.exe
           if-no-files-found: error
 
+  # macos-15 is GitHub's free standard Apple silicon runner for public
+  # repositories (its docs, "Standard GitHub-hosted runners for public
+  # repositories"). The -large and -xlarge labels are paid, even here.
   mac:
-    name: Mac (${{ matrix.arch }})
+    name: Mac (Apple silicon)
     needs: check
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [arm64, x86_64]
     runs-on: macos-15
     env:
       osver: '11.3'
       xcodever: '16.2'
-      arch: ${{ matrix.arch }}
+      arch: arm64
       build_type: Release
     steps:
       - uses: actions/checkout@v7
@@ -176,4 +176,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" files/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "ShedCraft engine $n" \
-            --notes "Luanti 5.18.0 with ShedCraft's changes (${{ needs.check.outputs.extra }}). Source: the shedcraft branch at this tag. Licence: LGPL 2.1 or later, as Luanti. Windows: use the installer (.exe); it keeps your worlds where Luanti's does. Mac: arm64 is for Apple silicon, x86_64 for Intel."
+            --notes "Luanti 5.18.0 with ShedCraft's changes (${{ needs.check.outputs.extra }}). Source: the shedcraft branch at this tag. Licence: LGPL 2.1 or later, as Luanti. Windows: use the installer (.exe); it keeps your worlds where Luanti's does. Mac: Apple silicon (M1 or later) only for now."
