@@ -89,7 +89,9 @@ if(NOT CMAKE_BUILD_TYPE)
 	set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type: Debug or Release" FORCE)
 endif()
 
-set(ENABLE_UPDATE_CHECKER (NOT ${DEVELOPMENT_BUILD}) CACHE BOOL
+# ShedCraft: off, so the engine never tells players to get Luanti's own
+# newer version. With it off, update_information_url defaults to "".
+set(ENABLE_UPDATE_CHECKER FALSE CACHE BOOL
 	"Whether to enable update checks by default")
 
 # Included stuff
