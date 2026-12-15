@@ -15,7 +15,7 @@ set(CLANG_MINIMUM_VERSION "7.0.1")
 # You should not need to edit these manually, use util/bump_version.sh
 set(VERSION_MAJOR 5)
 set(VERSION_MINOR 18)
-set(VERSION_PATCH 0)
+set(VERSION_PATCH 1)
 # ShedCraft: the engine number, the one place it is set (ShedCraft's
 # docs/dev/ENGINE.md). Engine 1 is "shedcraft1", engine 2 "shedcraft2".
 # The game reads it from core.get_version().string.
