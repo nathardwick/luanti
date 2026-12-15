@@ -621,7 +621,7 @@ soft_clouds (Soft clouds) bool false
 #    Use mipmaps when scaling textures. May slightly increase performance,
 #    especially when using a high-resolution texture pack.
 #    Gamma-correct downscaling is not supported.
-mip_map (Mipmapping) bool false
+mip_map (Mipmapping) bool true
 
 #    Use bilinear filtering when scaling textures.
 bilinear_filter (Bilinear filtering) bool false
@@ -629,11 +629,11 @@ bilinear_filter (Bilinear filtering) bool false
 #    Use trilinear filtering when scaling textures.
 #    If both bilinear and trilinear filtering are enabled, trilinear filtering
 #    is applied.
-trilinear_filter (Trilinear filtering) bool false
+trilinear_filter (Trilinear filtering) bool true
 
 #    Use anisotropic filtering when looking at textures from an angle.
 #    This provides a significant improvement when used together with mipmapping.
-anisotropic_filter (Anisotropic filtering) bool false
+anisotropic_filter (Anisotropic filtering) bool true
 
 #    Select the antialiasing method to apply.
 #

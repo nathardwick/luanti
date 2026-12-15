@@ -320,10 +320,10 @@ void set_default_settings()
 	settings->setDefault("post_processing_texture_bits", "10");
 	settings->setDefault("directional_colored_fog", "true");
 	settings->setDefault("inventory_items_animations", "false");
-	settings->setDefault("mip_map", "false");
+	settings->setDefault("mip_map", "true"); // ShedCraft: on, so detailed textures don't shimmer
 	settings->setDefault("bilinear_filter", "false");
-	settings->setDefault("trilinear_filter", "false");
-	settings->setDefault("anisotropic_filter", "false");
+	settings->setDefault("trilinear_filter", "true"); // ShedCraft: on, so detailed textures don't shimmer
+	settings->setDefault("anisotropic_filter", "true"); // ShedCraft: on, so detailed textures don't shimmer
 	settings->setDefault("tone_mapping", "false");
 	settings->setDefault("enable_waving_water", "false");
 	settings->setDefault("water_wave_height", "1.0");
