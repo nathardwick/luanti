@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       extra: ${{ steps.number.outputs.extra }}
+      base: ${{ steps.number.outputs.base }}
     steps:
       - uses: actions/checkout@v7
 
@@ -36,6 +37,10 @@ jobs:
           echo "VERSION_EXTRA is '$extra'"
           [[ "$extra" =~ ^shedcraft[0-9]+$ ]] || { echo "VERSION_EXTRA must be shedcraftN"; exit 1; }
           echo "extra=$extra" >> $GITHUB_OUTPUT
+          # The Luanti version it's built on, such as 5.18.1, for the release notes.
+          base=$(sed -nE 's/^set\(VERSION_(MAJOR|MINOR|PATCH) ([0-9]+)\)/\2/p' CMakeLists.txt | paste -sd. -)
+          echo "Luanti $base"
+          echo "base=$base" >> $GITHUB_OUTPUT
           if [[ "$GITHUB_REF" == refs/tags/engine-* ]]; then
             want="shedcraft${GITHUB_REF#refs/tags/engine-}"
             [ "$extra" = "$want" ] || { echo "The tag says $want but CMakeLists.txt says $extra"; exit 1; }
@@ -44,10 +49,12 @@ jobs:
       - name: Branding pictures are all there
         run: shedcraft/apply_branding.sh
 
+  # ubuntu-26.04, as Luanti's own windows.yml since 5.18.1 (its newer
+  # MinGW toolchain and libraries).
   windows:
     name: Windows (64-bit, zip and installer)
     needs: check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
 
@@ -103,10 +110,15 @@ jobs:
   # macos-15 is GitHub's free standard Apple silicon runner for public
   # repositories (its docs, "Standard GitHub-hosted runners for public
   # repositories"). The -large and -xlarge labels are paid, even here.
+  # The release doesn't wait for this job: GitHub has left the fork's Mac
+  # jobs queued until it cancelled them (10 December 2026). When it does
+  # run on a tag, it adds its zip to the release itself (last step).
   mac:
     name: Mac (Apple silicon)
     needs: check
     runs-on: macos-15
+    permissions:
+      contents: write
     env:
       osver: '11.3'
       xcodever: '16.2'
@@ -154,10 +166,24 @@ jobs:
           path: ./build/macos/*.zip
           if-no-files-found: error
 
+      # On a tag: wait up to 30 minutes for the release job to make the
+      # release, then add the Mac zip to it.
+      - name: Add the Mac zip to the release
+        if: startsWith(github.ref, 'refs/tags/engine-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 60); do
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
+            sleep 30
+          done
+          gh release upload "$GITHUB_REF_NAME" build/macos/*.zip --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Waits for Windows only, so a Mac job stuck in the queue can't stop it.
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/engine-')
-    needs: [check, windows, mac]
+    needs: [check, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -176,4 +202,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" files/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "ShedCraft engine $n" \
-            --notes "Luanti 5.18.0 with ShedCraft's changes (${{ needs.check.outputs.extra }}). Source: the shedcraft branch at this tag. Licence: LGPL 2.1 or later, as Luanti. Windows: use the installer (.exe); it keeps your worlds where Luanti's does. Mac: Apple silicon (M1 or later) only for now."
+            --notes "Luanti ${{ needs.check.outputs.base }} with ShedCraft's changes (${{ needs.check.outputs.extra }}). Source: the shedcraft branch at this tag. Licence: LGPL 2.1 or later, as Luanti. Windows: use the installer (.exe); it keeps your worlds where Luanti's does. Mac: Apple silicon (M1 or later) only, added here when GitHub's Mac runner builds it."
