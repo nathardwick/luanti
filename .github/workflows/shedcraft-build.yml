@@ -4,6 +4,8 @@
 # get the three files as a run's artifacts. Push a tag engine-N (engine-1,
 # engine-2, ...) to build them and make the release "ShedCraft engine N".
 # The tag's number must match VERSION_EXTRA in CMakeLists.txt.
+# A tag engine-test-N is for testing this file: it skips the number check
+# and makes a pre-release "ShedCraft engine test N", to delete afterwards.
 #
 # Made from Luanti's own windows.yml (MinGW 64-bit and its installer) and
 # macos.yml (Apple silicon only: the Intel Mac build is dropped for now,
@@ -41,7 +43,9 @@ jobs:
           base=$(sed -nE 's/^set\(VERSION_(MAJOR|MINOR|PATCH) ([0-9]+)\)/\2/p' CMakeLists.txt | paste -sd. -)
           echo "Luanti $base"
           echo "base=$base" >> $GITHUB_OUTPUT
-          if [[ "$GITHUB_REF" == refs/tags/engine-* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/engine-test-* ]]; then
+            echo "A test tag: the engine number isn't checked"
+          elif [[ "$GITHUB_REF" == refs/tags/engine-* ]]; then
             want="shedcraft${GITHUB_REF#refs/tags/engine-}"
             [ "$extra" = "$want" ] || { echo "The tag says $want but CMakeLists.txt says $extra"; exit 1; }
           fi
@@ -188,18 +192,38 @@ jobs:
     permissions:
       contents: write
     steps:
+      # skip-decompress keeps the zip a zip. Without it the zip is
+      # unpacked into a folder, which a release can't hold (engine-1).
       - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
+          skip-decompress: true
+
+      # Stop with a clear message unless there are exactly the two
+      # Windows files, each a plain file.
+      - name: Check the files
+        run: |
+          ls -l files
+          for f in files/*; do
+            [ -f "$f" ] || { echo "$f isn't a plain file"; exit 1; }
+          done
+          [ "$(ls files/*.exe 2>/dev/null | wc -l)" = 1 ] || { echo "Expected one .exe"; exit 1; }
+          [ "$(ls files/*-win64.zip 2>/dev/null | wc -l)" = 1 ] || { echo "Expected one -win64.zip"; exit 1; }
+          [ "$(ls files | wc -l)" = 2 ] || { echo "Expected only the .exe and the -win64.zip"; exit 1; }
 
       - name: Make the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           n="${GITHUB_REF_NAME#engine-}"
-          ls -l files
-          gh release create "$GITHUB_REF_NAME" files/* \
+          title="ShedCraft engine $n"
+          more=()
+          if [[ "$GITHUB_REF_NAME" == engine-test-* ]]; then
+            title="ShedCraft engine test ${GITHUB_REF_NAME#engine-test-}"
+            more=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" files/* "${more[@]}" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "ShedCraft engine $n" \
+            --title "$title" \
             --notes "Luanti ${{ needs.check.outputs.base }} with ShedCraft's changes (${{ needs.check.outputs.extra }}). Source: the shedcraft branch at this tag. Licence: LGPL 2.1 or later, as Luanti. Windows: use the installer (.exe); it keeps your worlds where Luanti's does. Mac: Apple silicon (M1 or later) only, added here when GitHub's Mac runner builds it."
