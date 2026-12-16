@@ -189,15 +189,16 @@ keymap_dig (Dig/punch/use) key KEY_LBUTTON|GAMEPAD_AXIS_PLUS_5
 #    (Note: The actual meaning might vary on a per-game basis.)
 keymap_place (Place/use) key KEY_RBUTTON|GAMEPAD_AXIS_PLUS_4
 
-keymap_inventory (Open inventory) key SYSTEM_SCANCODE_12|GAMEPAD_BUTTON_3
+keymap_inventory (Open inventory) key SYSTEM_SCANCODE_8|GAMEPAD_BUTTON_3
 
 #    Key for opening the pause menu in-game.
 #    Pressing the escape key always opens the pause menu.
 keymap_pause (Open pause menu) key GAMEPAD_BUTTON_6
 
 #    Key for moving fast in fast mode.
-#    ShedCraft: also picks a block. Middle click is bound to it by default.
-keymap_aux1 (Aux1) key SYSTEM_SCANCODE_8|MOUSE_BUTTON_2|GAMEPAD_BUTTON_2
+#    ShedCraft: also picks a block. Middle click is bound to it by default
+#    (E opens the inventory).
+keymap_aux1 (Aux1) key MOUSE_BUTTON_2|GAMEPAD_BUTTON_2
 
 keymap_chat (Open chat) key SYSTEM_SCANCODE_23
 
@@ -221,7 +222,7 @@ keymap_hotbar_next (Hotbar: select next item) key SYSTEM_SCANCODE_17|GAMEPAD_BUT
 
 keymap_hotbar_previous (Hotbar: select previous item) key SYSTEM_SCANCODE_5|GAMEPAD_BUTTON_9
 
-keymap_mute (Mute) key SYSTEM_SCANCODE_16
+keymap_mute (Mute) key
 
 keymap_increase_volume (Increase volume) key
 
@@ -231,7 +232,7 @@ keymap_autoforward (Toggle automatic forward) key
 
 keymap_cinematic (Toggle cinematic mode) key
 
-keymap_minimap (Toggle minimap) key SYSTEM_SCANCODE_25|GAMEPAD_BUTTON_4
+keymap_minimap (Toggle minimap) key SYSTEM_SCANCODE_16|GAMEPAD_BUTTON_4
 
 keymap_screenshot (Screenshot) key SYSTEM_SCANCODE_69|GAMEPAD_BUTTON_14
 
