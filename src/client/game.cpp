@@ -1516,8 +1516,6 @@ void Game::processKeyInput()
 		decreaseViewRange();
 	} else if (wasKeyPressed(KeyType::RANGESELECT)) {
 		toggleFullViewRange();
-	} else if (wasKeyDown(KeyType::ZOOM)) {
-		checkZoomEnabled();
 	} else if (wasKeyDown(KeyType::QUICKTUNE_NEXT)) {
 		quicktune->next();
 	} else if (wasKeyDown(KeyType::QUICKTUNE_PREV)) {
@@ -1925,12 +1923,10 @@ void Game::toggleFullViewRange()
 }
 
 
-void Game::checkZoomEnabled()
-{
-	LocalPlayer *player = client->getEnv().getLocalPlayer();
-	if (player->getZoomFOV() < 0.001f || player->getFov().fov > 0.0f)
-		m_game_ui->showTranslatedStatusText("Zoom currently disabled by game or mod");
-}
+// ShedCraft: Luanti's checkZoomEnabled() is gone. It only said "Zoom
+// currently disabled by game or mod" on every press of the Zoom key while
+// a game had switched zoom off, which ShedCraft does to use Zoom as its
+// move key (ShedCraft issue #134).
 
 void Game::updateCameraDirection(CameraOrientation *cam, float dtime)
 {
