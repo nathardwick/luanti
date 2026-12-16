@@ -70,6 +70,12 @@ public:
 		return a;
 	}
 
+	// ShedCraft: every keyboard key and mouse button that went down or up
+	// since the last call, by its stored name, for the game (engine 2). With
+	// focused false (a window or the chat is open), what was held counts as
+	// let go, and nothing new is kept.
+	void takeGameKeyEvents(bool focused, std::vector<std::pair<std::string, bool>> &out);
+
 	void clearInput()
 	{
 		physicalKeyDown.clear();
@@ -174,6 +180,10 @@ private:
 	// List of keys we listen for
 	std::unordered_map<KeyPress, GameKeyType> keysListenedFor;
 
+	// ShedCraft: keys held down for the game, and changes not yet taken
+	std::set<KeyPress> gameKeysDown;
+	std::vector<std::pair<std::string, bool>> gameKeyEvents;
+
 	// Intentionally not reset by clearInput/releaseAllKeys.
 	bool fullscreen_is_down = false;
 
@@ -234,6 +244,10 @@ public:
 
 	virtual void clear() {}
 	virtual void releaseAllKeys() {}
+
+	// ShedCraft: see MyEventReceiver::takeGameKeyEvents
+	virtual void takeGameKeyEvents(bool focused,
+			std::vector<std::pair<std::string, bool>> &out) {}
 
 	static void settingChangedCallback(const std::string &name, void *data)
 	{
@@ -310,6 +324,12 @@ public:
 	void releaseAllKeys()
 	{
 		m_receiver->releaseAllKeys();
+	}
+
+	void takeGameKeyEvents(bool focused,
+			std::vector<std::pair<std::string, bool>> &out)
+	{
+		m_receiver->takeGameKeyEvents(focused, out);
 	}
 
 private:

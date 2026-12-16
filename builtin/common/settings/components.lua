@@ -582,6 +582,12 @@ function make.key(setting)
 			for i = 1, #value + 1 do
 				if fields[("%s_%d"):format(btn_bind, i)] then
 					value[i] = fields[("%s_%d"):format(btn_bind, i)]
+					-- ShedCraft: only a game's own actions (keymap_game_...)
+					-- understand combos. Luanti's own keys keep the last key.
+					if setting.name:sub(1, 12) ~= "keymap_game_" then
+						local keys = value[i]:split("+")
+						value[i] = keys[#keys] or ""
+					end
 					core.settings:set(setting.name, table.concat(value, "|"))
 					return true
 				elseif fields[("%s_%d"):format(btn_clear, i)] then

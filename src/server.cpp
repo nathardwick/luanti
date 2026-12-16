@@ -3680,6 +3680,20 @@ void Server::hudSetChatLayout(RemotePlayer *player, const ChatLayout &layout)
 	SendHUDSetParam(player->getPeerId(), HUD_PARAM_CHAT_LAYOUT, value);
 }
 
+void Server::sendKeyActions(RemotePlayer *player, const std::vector<KeyAction> &actions)
+{
+	// ShedCraft: TOCLIENT_KEY_ACTIONS. An older client ignores it.
+	if (!player)
+		return;
+	NetworkPacket pkt(TOCLIENT_KEY_ACTIONS, 2, player->getPeerId());
+	pkt << (u16)std::min<size_t>(actions.size(), U16_MAX);
+	for (size_t i = 0; i < actions.size() && i < U16_MAX; i++) {
+		pkt << actions[i].name << actions[i].description
+			<< actions[i].default_keys;
+	}
+	Send(&pkt);
+}
+
 Address Server::getPeerAddress(session_t peer_id)
 {
 	return getClient(peer_id, CS_Invalid)->getAddress();

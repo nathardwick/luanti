@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "key_action.h" // ShedCraft
+
 #include "irr_v3d.h"
 #include "map.h"
 #include "hud_element.h" // HudElementStat
@@ -242,6 +244,7 @@ public:
 	void handleCommand_SrpBytesM(NetworkPacket* pkt);
 	void handleCommand_HaveMedia(NetworkPacket *pkt);
 	void handleCommand_UpdateClientInfo(NetworkPacket *pkt);
+	void handleCommand_KeyEvent(NetworkPacket *pkt); // ShedCraft
 
 	void ProcessData(NetworkPacket *pkt);
 
@@ -379,6 +382,8 @@ public:
 	void hudSetHotbarImage(RemotePlayer *player, const std::string &name);
 	void hudSetHotbarSelectedImage(RemotePlayer *player, const std::string &name);
 	void hudSetChatLayout(RemotePlayer *player, const ChatLayout &layout); // ShedCraft
+	// ShedCraft: sends the game's own actions to one player
+	void sendKeyActions(RemotePlayer *player, const std::vector<KeyAction> &actions);
 
 	/// @note this is only available for client state >= CS_HelloSent
 	Address getPeerAddress(session_t peer_id);

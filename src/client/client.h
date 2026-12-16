@@ -15,6 +15,7 @@
 #include "network/peerhandler.h"
 #include "util/numeric.h"
 #include "util/string.h" // StringMap
+#include "key_action.h"
 
 #include <map>
 #include <memory>
@@ -189,6 +190,7 @@ public:
 	void handleCommand_ShowFormSpec(NetworkPacket* pkt);
 	void handleCommand_SpawnParticle(NetworkPacket* pkt);
 	void handleCommand_SpawnParticleBatch(NetworkPacket *pkt);
+	void handleCommand_KeyActions(NetworkPacket *pkt); // ShedCraft
 	void handleCommand_AddParticleSpawner(NetworkPacket* pkt);
 	void handleCommand_DeleteParticleSpawner(NetworkPacket* pkt);
 	void handleCommand_HudAdd(NetworkPacket* pkt);
@@ -236,6 +238,12 @@ public:
 	void sendReady();
 	void sendHaveMedia(const std::vector<u32> &tokens);
 	void sendUpdateClientInfo(const ClientDynamicInfo &info);
+	// ShedCraft: a key or one of the game's actions went down or up
+	void sendKeyEvent(KeyEventKind kind, bool down, const std::string &name);
+	// ShedCraft: the game's own actions, from the server. Key events are only
+	// sent to a server that sent them (an empty list counts).
+	const std::vector<KeyAction> &getKeyActions() const { return m_key_actions; }
+	bool wantsKeyEvents() const { return m_key_actions_received; }
 
 	ClientEnvironment& getEnv() { return m_env; }
 	ITextureSource *tsrc() { return getTextureSource(); }
@@ -631,4 +639,8 @@ private:
 	u32 m_csm_restriction_noderange = 8;
 
 	std::unique_ptr<ModChannelMgr> m_modchannel_mgr;
+
+	// ShedCraft: the game's own actions (TOCLIENT_KEY_ACTIONS)
+	std::vector<KeyAction> m_key_actions;
+	bool m_key_actions_received = false;
 };

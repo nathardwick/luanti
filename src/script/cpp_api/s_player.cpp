@@ -193,6 +193,29 @@ void ScriptApiPlayer::on_cheat(ServerActiveObject *player,
 	runCallbacks(2, RUN_CALLBACKS_MODE_FIRST);
 }
 
+void ScriptApiPlayer::on_key_event(ServerActiveObject *player,
+		const char *kind, const std::string &name, bool down)
+{
+	SCRIPTAPI_PRECHECKHEADER
+
+	// ShedCraft: builtin's core.on_key_event (builtin/game/keys.lua) keeps
+	// what's held and calls the game's functions.
+	int error_handler = PUSH_ERROR_HANDLER(L);
+	lua_getglobal(L, "core");
+	lua_getfield(L, -1, "on_key_event");
+	lua_remove(L, -2); // core
+	if (lua_type(L, -1) != LUA_TFUNCTION) {
+		lua_pop(L, 2); // not a function, error handler
+		return;
+	}
+	objectrefGetOrCreate(L, player);
+	lua_pushstring(L, kind);
+	lua_pushlstring(L, name.c_str(), name.size());
+	lua_pushboolean(L, down);
+	PCALL_RES(lua_pcall(L, 4, 0, error_handler));
+	lua_pop(L, 1); // error handler
+}
+
 void ScriptApiPlayer::on_playerReceiveFields(ServerActiveObject *player,
 		const std::string &formname,
 		const StringMap &fields)

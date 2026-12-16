@@ -23,8 +23,29 @@ int ModApiPauseMenu::l_is_internal_server(lua_State *L)
 }
 
 
+// ShedCraft: get_key_actions(), the game's own actions, for Settings, Controls
+int ModApiPauseMenu::l_get_key_actions(lua_State *L)
+{
+	const auto &actions = getClient(L)->getKeyActions();
+	lua_createtable(L, actions.size(), 0);
+	int i = 1;
+	for (const auto &action : actions) {
+		lua_createtable(L, 0, 3);
+		lua_pushstring(L, action.name.c_str());
+		lua_setfield(L, -2, "name");
+		lua_pushstring(L, action.description.c_str());
+		lua_setfield(L, -2, "description");
+		lua_pushstring(L, action.default_keys.c_str());
+		lua_setfield(L, -2, "default");
+		lua_rawseti(L, -2, i++);
+	}
+	return 1;
+}
+
+
 void ModApiPauseMenu::Initialize(lua_State *L, int top)
 {
 	API_FCT(show_touchscreen_layout);
 	API_FCT(is_internal_server);
+	API_FCT(get_key_actions);
 }

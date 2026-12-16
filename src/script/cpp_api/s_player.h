@@ -38,6 +38,9 @@ public:
 	void on_playerReceiveFields(ServerActiveObject *player,
 			const std::string &formname, const StringMap &fields);
 	void on_authplayer(const std::string &name, const std::string &ip, bool is_success);
+	// ShedCraft: a key or one of the game's actions went down or up
+	void on_key_event(ServerActiveObject *player, const char *kind,
+			const std::string &name, bool down);
 
 	// Player inventory callbacks
 	// Return number of accepted items to be moved

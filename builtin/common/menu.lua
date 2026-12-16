@@ -10,6 +10,14 @@ mt_color_dark_green = "#25C191"
 mt_color_orange  = "#FF8800"
 mt_color_red = "#FF3300"
 
+-- ShedCraft: a key can be a combo, keys joined with "+". Two combos are
+-- equal when they hold the same keys, in any order.
+local function sorted_combo(k)
+	local keys = core.normalize_keycode(k):split("+")
+	table.sort(keys)
+	return table.concat(keys, "+")
+end
+
 function core.are_keycodes_equal(k1, k2)
-	return core.normalize_keycode(k1) == core.normalize_keycode(k2)
+	return sorted_combo(k1) == sorted_combo(k2)
 end

@@ -13,6 +13,7 @@ set(BUILTIN_GAME_SRCS
 	game/init.lua
 	game/item_entity.lua
 	game/item.lua
+	game/keys.lua
 	game/knockback.lua
 	game/misc.lua
 	game/misc_s.lua

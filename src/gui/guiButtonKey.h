@@ -21,10 +21,8 @@ public:
 		: GUIButton(environment, parent, id, rectangle, tsrc, noclip) {}
 
 	//! Sets the text for the key field
-	virtual void setText(const wchar_t *text) override
-	{
-		setKey(wide_to_utf8(text));
-	}
+	// ShedCraft: the text may be a combo, keys joined with "+".
+	virtual void setText(const wchar_t *text) override;
 
 	//! Gets the value for the key field
 	virtual const wchar_t *getText() const override
@@ -52,6 +50,7 @@ private:
 			return;
 		}
 		capturing = true;
+		captured.clear();
 		super::setText(wstrgettext("Press Button").c_str());
 	}
 
@@ -61,14 +60,23 @@ private:
 	{
 		capturing = false;
 		nostart |= inhibit_restart;
-		super::setText(utf8_to_wide(key_value.name()).c_str());
+		super::setText(utf8_to_wide(keysName()).c_str());
 	}
 
-	//! Sets the captured key and stop capturing
-	void setKey(KeyPress key);
+	//! Sets the key or keys
+	void setKeys(const std::vector<KeyPress> &keys);
+
+	//! ShedCraft: adds a key held down while capturing, so holding Ctrl
+	// then pressing Z records the combo Ctrl+Z
+	void addCapturedKey(KeyPress key);
+
+	//! The keys' names, joined with "+"
+	std::string keysName() const;
 
 	bool capturing = false;
 	bool nostart = false;
-	KeyPress key_value = {};
+	// ShedCraft: a combo is more than one key, all held together
+	std::vector<KeyPress> keys_value;
+	std::vector<KeyPress> captured;
 	std::wstring keysym;
 };

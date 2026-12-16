@@ -6752,6 +6752,42 @@ Call these functions only at load time!
       is checked to see if the command exists, but after the input is parsed.
     * Return `true` to mark the command as handled, which means that the default
       handlers will be prevented.
+* `core.register_on_key(function(player, key, down))`
+    * ShedCraft engine 2 only (not in Luanti 5.18). Called when `player`
+      presses (`down` true) or lets go of (`down` false) a keyboard key or
+      a mouse button while the game has focus: no window, chat or console
+      open. Opening one counts as letting go of everything held.
+    * `key` is a plain name (`"A"` to `"Z"`, `"0"` to `"9"`, `"F1"` to
+      `"F12"`, `"Ctrl"`, `"Shift"`, `"Alt"`, `"Super"`, `"Tab"`, `"Space"`,
+      `"Enter"`, `"Esc"`, `"Left mouse"`, `"Middle mouse"`, `"Right mouse"`,
+      `"Mouse 4"`, `"Mouse 5"` and the rest in `builtin/game/keys.lua`), or
+      Luanti's stored name for a key with no plain name
+      (`"SYSTEM_SCANCODE_100"`). Left and right Ctrl, Shift and Alt are
+      both `"Ctrl"`, `"Shift"`, `"Alt"`.
+    * A key goes to the game as well as to anything Luanti does with it.
+* `core.register_key_action(name, def)`
+    * ShedCraft engine 2 only. A game's own action, shown in the in-game
+      Settings, Controls, Actions and Keybindings under "Game", where the
+      player can bind it to any key, mouse button or combo.
+    * `name`: letters, digits and `_`. The player's choice is kept in the
+      setting `keymap_game_<name>`.
+    * `def`:
+        * `description`: shown in Settings.
+        * `default`: plain key names; keys held together joined with `+`,
+          alternatives with `|`, for example `"Ctrl+Z"`. A combo's left
+          Ctrl, Shift or Alt is meant.
+        * `on_press = function(player)`: when all of the action's keys are
+          held.
+        * `on_release = function(player)`: when they no longer are.
+    * Holding the action's keys also presses any of Luanti's own controls
+      bound to one of them.
+* `core.is_key_down(player, key)`: whether `player` holds `key` (a plain or
+  stored name). ShedCraft engine 2 only.
+* `core.is_action_down(player, name)`: whether `player` holds the keys of
+  the action `name`. ShedCraft engine 2 only.
+* `core.get_key_name(stored_name)`: a key's plain name, or `stored_name`
+  when it has none. ShedCraft engine 2 only.
+
 * `core.register_on_player_receive_fields(function(player, formname, fields))`
     * Called when the server received input from `player`.
       Specifically, this is called on any of the following events:
@@ -9532,6 +9568,9 @@ You **must not** mix names and track numbers to refer to the same animation.
     * Sent to the player only when it changes. An older client ignores it.
 * `get_chat_layout()`: returns the table last given to `set_chat_layout`
   with every field filled in, or `nil`. ShedCraft engine 2 only.
+* `set_key_actions(list)`: sends `player` the game's actions. Builtin
+  sends `core.register_key_action`'s to each player who joins, so a game
+  doesn't need it. ShedCraft engine 2 only.
 * `set_minimap_modes({mode, mode, ...}, selected_mode)`
     * Overrides the available minimap modes (and toggle order), and changes the
     selected mode.

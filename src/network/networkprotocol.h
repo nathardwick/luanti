@@ -713,7 +713,20 @@ enum ToClientCommand : u16
 			u8[len] serialized ParticleParameters
 	*/
 
-	TOCLIENT_NUM_MSG_TYPES = 0x65,
+	TOCLIENT_KEY_ACTIONS = 0x65,
+	/*
+		ShedCraft engine 2: the game's own actions (core.register_key_action).
+		An older client ignores it, and only a client that has had it sends
+		TOSERVER_KEY_EVENT.
+
+		u16 count
+		for each action:
+			std::string name
+			std::string description
+			std::string default_keys
+	*/
+
+	TOCLIENT_NUM_MSG_TYPES = 0x66,
 };
 
 enum ToServerCommand : u16
@@ -923,7 +936,18 @@ enum ToServerCommand : u16
 		v2f32 max_fs_info
 	*/
 
-	TOSERVER_NUM_MSG_TYPES = 0x54,
+	TOSERVER_KEY_EVENT = 0x54,
+	/*
+		ShedCraft engine 2: a key or one of the game's actions went down or up,
+		while the game had focus. Sent only to a server that sent
+		TOCLIENT_KEY_ACTIONS.
+
+		u8 kind (KeyEventKind: 0 a key, 1 an action)
+		u8 down (1 pressed, 0 let go)
+		std::string name (a key's stored name, or an action's name)
+	*/
+
+	TOSERVER_NUM_MSG_TYPES = 0x55,
 };
 
 enum AuthMechanism

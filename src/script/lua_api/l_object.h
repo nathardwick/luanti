@@ -349,6 +349,7 @@ private:
 
 	// ShedCraft: get_chat_layout(self)
 	static int l_get_chat_layout(lua_State *L);
+	static int l_set_key_actions(lua_State *L); // ShedCraft
 
 	// set_sky(self, sky_parameters)
 	static int l_set_sky(lua_State *L);

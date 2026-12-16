@@ -152,6 +152,7 @@ protected:
 	// Input related
 	void processUserInput(f32 dtime);
 	void processKeyInput();
+	void processGameKeys(); // ShedCraft
 	void processItemSelection(u16 *new_playeritem);
 	bool shouldShowTouchControls();
 
@@ -381,6 +382,11 @@ private:
 	bool m_first_loop_after_window_activation = false;
 	bool m_camera_offset_changed = false;
 	bool m_game_focused = false;
+
+	// ShedCraft: keys held down, by stored name, and the game's actions
+	// that are down, for TOSERVER_KEY_EVENT
+	std::set<std::string> m_game_keys_down;
+	std::set<std::string> m_game_actions_down;
 
 	bool m_does_lost_focus_pause_game = false;
 

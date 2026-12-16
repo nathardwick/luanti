@@ -9,6 +9,7 @@
 #include "client/shadows/dynamicshadowsrender.h"
 #include "gettext.h"
 #include "lua_api/l_internal.h"
+#include "util/string.h"
 
 
 int ModApiMenuCommon::l_gettext(lua_State *L)
@@ -44,10 +45,25 @@ int ModApiMenuCommon::l_irrlicht_device_supports_touch(lua_State *L)
 }
 
 
+// ShedCraft: a key setting can be a combo, keys joined with "+" (Ctrl+Z).
+// Each key is normalised or described on its own and joined again.
+static std::string each_key_of_combo(const std::string &keystr, bool names)
+{
+	std::string out;
+	for (const auto &part : str_split(keystr, '+')) {
+		KeyPress kp(part);
+		if (!out.empty())
+			out += "+";
+		out += names ? kp.name() : kp.sym();
+	}
+	return out;
+}
+
+
 int ModApiMenuCommon::l_normalize_keycode(lua_State *L)
 {
 	auto keystr = luaL_checkstring(L, 1);
-	lua_pushstring(L, KeyPress(keystr).sym().c_str());
+	lua_pushstring(L, each_key_of_combo(keystr, false).c_str());
 	return 1;
 }
 
@@ -55,9 +71,7 @@ int ModApiMenuCommon::l_normalize_keycode(lua_State *L)
 int ModApiMenuCommon::l_get_key_description(lua_State *L)
 {
 	const char *keystr = luaL_checkstring(L, 1);
-	KeyPress kp(keystr);
-	std::string name = kp.name();
-	lua_pushstring(L, name.c_str());
+	lua_pushstring(L, each_key_of_combo(keystr, true).c_str());
 	return 1;
 }
 

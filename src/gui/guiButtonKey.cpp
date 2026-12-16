@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 #include "guiButtonKey.h"
+#include <algorithm>
 using namespace gui;
 
 GUIButtonKey *GUIButtonKey::addButton(IGUIEnvironment *environment,
@@ -21,11 +22,48 @@ GUIButtonKey *GUIButtonKey::addButton(IGUIEnvironment *environment,
 	return button.get();
 }
 
-void GUIButtonKey::setKey(KeyPress kp)
+void GUIButtonKey::setText(const wchar_t *text)
 {
-	key_value = kp;
-	keysym = utf8_to_wide(kp.sym());
-	super::setText(utf8_to_wide(kp.name()).c_str());
+	// ShedCraft: a combo's keys are joined with "+"
+	std::vector<KeyPress> keys;
+	for (const auto &part : str_split(wide_to_utf8(text), '+')) {
+		KeyPress kp(part);
+		if (kp)
+			keys.push_back(kp);
+	}
+	setKeys(keys);
+}
+
+void GUIButtonKey::setKeys(const std::vector<KeyPress> &keys)
+{
+	keys_value = keys;
+	std::string syms;
+	for (const auto &kp : keys) {
+		if (!syms.empty())
+			syms += "+";
+		syms += kp.sym();
+	}
+	keysym = utf8_to_wide(syms);
+	super::setText(utf8_to_wide(keysName()).c_str());
+}
+
+void GUIButtonKey::addCapturedKey(KeyPress kp)
+{
+	if (std::find(captured.begin(), captured.end(), kp) != captured.end())
+		return; // held down already (a key repeating)
+	captured.push_back(kp);
+	setKeys(captured);
+}
+
+std::string GUIButtonKey::keysName() const
+{
+	std::string name;
+	for (const auto &kp : keys_value) {
+		if (!name.empty())
+			name += "+";
+		name += kp.name();
+	}
+	return name;
 }
 
 void GUIButtonKey::sendKey()
@@ -61,7 +99,7 @@ bool GUIButtonKey::OnEvent(const SEvent & event)
 		} else if (capturing) {
 			if (event.KeyInput.Key != KEY_ESCAPE) {
 				setPressed(true);
-				setKey(KeyPress(event.KeyInput));
+				addCapturedKey(KeyPress(event.KeyInput));
 			}
 			return true;
 		} else if (event.KeyInput.Key == KEY_RETURN || event.KeyInput.Key == KEY_SPACE) {
@@ -99,7 +137,7 @@ bool GUIButtonKey::OnEvent(const SEvent & event)
 						return true;
 				} else {
 					setPressed(true);
-					setKey(KeyPress(event.MouseInput));
+					addCapturedKey(KeyPress(event.MouseInput));
 					return true;
 				}
 			} else if (in_rect) {
@@ -113,7 +151,7 @@ bool GUIButtonKey::OnEvent(const SEvent & event)
 		case EMIE_XMOUSE_PRESSED_DOWN:
 			if (capturing) {
 				setPressed(true);
-				setKey(KeyPress(event.MouseInput));
+				addCapturedKey(KeyPress(event.MouseInput));
 				return true;
 			}
 			break;
@@ -135,11 +173,11 @@ bool GUIButtonKey::OnEvent(const SEvent & event)
 			if (kpevent.isPressed()) {
 				if (capturing) {
 					setPressed(true);
-					setKey(kpevent.key);
+					addCapturedKey(kpevent.key);
 					return true;
 				}
 			} else {
-				if (isPressed() && key_value == kpevent.key) {
+				if (isPressed() && std::find(keys_value.begin(), keys_value.end(), kpevent.key) != keys_value.end()) {
 					setPressed(false);
 					cancelCapture();
 					sendKey();

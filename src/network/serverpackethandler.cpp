@@ -1774,6 +1774,27 @@ void Server::handleCommand_HaveMedia(NetworkPacket *pkt)
 	}
 }
 
+void Server::handleCommand_KeyEvent(NetworkPacket *pkt)
+{
+	// ShedCraft: a key or one of the game's actions went down or up.
+	// Handed to builtin's core.on_key_event (builtin/game/keys.lua).
+	u8 kind, down;
+	std::string name;
+	*pkt >> kind >> down >> name;
+	if (kind > KEY_EVENT_ACTION || name.empty() || name.size() > 100)
+		return;
+
+	RemotePlayer *player = m_env->getPlayer(pkt->getPeerId());
+	if (!player)
+		return;
+	PlayerSAO *playersao = player->getPlayerSAO();
+	if (!playersao)
+		return;
+
+	m_script->on_key_event(playersao, kind == KEY_EVENT_ACTION ? "action" : "key",
+			name, down != 0);
+}
+
 void Server::handleCommand_UpdateClientInfo(NetworkPacket *pkt)
 {
 	ClientDynamicInfo info;

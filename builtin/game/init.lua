@@ -28,6 +28,7 @@ dofile(gamepath .. "privileges.lua")
 dofile(gamepath .. "auth.lua")
 assert(loadfile(commonpath .. "chatcommands.lua"))(builtin_shared)
 assert(loadfile(gamepath .. "chat.lua"))(builtin_shared)
+assert(loadfile(gamepath .. "keys.lua"))(builtin_shared) -- ShedCraft
 dofile(commonpath .. "information_formspecs.lua")
 dofile(gamepath .. "static_spawn.lua")
 dofile(gamepath .. "detached_inventory.lua")

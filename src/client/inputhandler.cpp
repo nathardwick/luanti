@@ -146,6 +146,26 @@ bool MyEventReceiver::WasKeyDown(GameKeyType key)
 	return b;
 }
 
+void MyEventReceiver::takeGameKeyEvents(bool focused,
+		std::vector<std::pair<std::string, bool>> &out)
+{
+	if (focused) {
+		out.insert(out.end(), gameKeyEvents.begin(), gameKeyEvents.end());
+	} else {
+		// A window or the chat is open: anything held is let go. Keys let go
+		// meanwhile are passed on; the game ignores a key let go that it
+		// never had pressed.
+		for (const auto &event : gameKeyEvents) {
+			if (!event.second)
+				out.push_back(event);
+		}
+		for (const auto &key : gameKeysDown)
+			out.emplace_back(key.sym(), false);
+		gameKeysDown.clear();
+	}
+	gameKeyEvents.clear();
+}
+
 bool MyEventReceiver::setKeyDown(KeyPress keyCode, float value)
 {
 	if (keysListenedFor.find(keyCode) == keysListenedFor.end()) // ignore irrelevant key input
@@ -283,6 +303,21 @@ bool MyEventReceiver::OnEvent(const SEvent &event)
 		setKeyDown(keyCode, InputHandler::intToAnalog(event.UserEvent.UserData2));
 		return true;
 	} else if (KeyPressEvent kpevent(event); kpevent) {
+		// ShedCraft: note keyboard keys and mouse buttons for the game.
+		// A key repeating while held isn't a new press.
+		auto type = kpevent.key.getType();
+		if (type == KeyPress::InputType::KEYBOARD ||
+				type == KeyPress::InputType::MOUSE_BUTTON) {
+			bool down = kpevent.isPressed();
+			bool was_down = gameKeysDown.count(kpevent.key) > 0;
+			if (down && !was_down) {
+				gameKeysDown.insert(kpevent.key);
+				gameKeyEvents.emplace_back(kpevent.key.sym(), true);
+			} else if (!down && was_down) {
+				gameKeysDown.erase(kpevent.key);
+				gameKeyEvents.emplace_back(kpevent.key.sym(), false);
+			}
+		}
 		setKeyDown(kpevent.key, kpevent.analog_value);
 		if (auto opposite = kpevent.key.getOppositeAxisDirection(); opposite) {
 			setKeyDown(opposite, 0);

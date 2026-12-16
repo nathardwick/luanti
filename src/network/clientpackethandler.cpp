@@ -991,6 +991,27 @@ void Client::handleCommand_SpawnParticle(NetworkPacket* pkt)
 	m_client_event_queue.push(event);
 }
 
+void Client::handleCommand_KeyActions(NetworkPacket *pkt)
+{
+	// ShedCraft: the game's own actions. Each one's key is the setting
+	// keymap_game_<name>, which starts as the action's default. A default
+	// isn't saved, so the player's settings file only holds what they chose.
+	u16 count;
+	*pkt >> count;
+	std::vector<KeyAction> actions;
+	for (u16 i = 0; i < count; i++) {
+		KeyAction action;
+		*pkt >> action.name >> action.description >> action.default_keys;
+		if (!string_allowed(action.name, "abcdefghijklmnopqrstuvwxyz"
+				"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") || action.name.empty())
+			continue; // only names that make a plain setting name
+		g_settings->setDefault("keymap_game_" + action.name, action.default_keys);
+		actions.push_back(std::move(action));
+	}
+	m_key_actions = std::move(actions);
+	m_key_actions_received = true;
+}
+
 void Client::handleCommand_SpawnParticleBatch(NetworkPacket *pkt)
 {
 	std::stringstream particle_batch_data(std::ios::binary | std::ios::in | std::ios::out);

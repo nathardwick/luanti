@@ -1548,6 +1548,14 @@ void Client::sendUpdateClientInfo(const ClientDynamicInfo& info)
 	Send(&pkt);
 }
 
+void Client::sendKeyEvent(KeyEventKind kind, bool down, const std::string &name)
+{
+	// ShedCraft: TOSERVER_KEY_EVENT
+	NetworkPacket pkt(TOSERVER_KEY_EVENT, 1 + 1 + 2 + name.size());
+	pkt << (u8)kind << (u8)(down ? 1 : 0) << name;
+	Send(&pkt);
+}
+
 void Client::removeNode(v3s16 p)
 {
 	std::map<v3s16, MapBlock*> modified_blocks;

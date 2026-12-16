@@ -141,6 +141,31 @@ local function load()
 
 	load_settingtypes()
 
+	-- ShedCraft: a game's own actions (core.register_key_action) go under
+	-- Luanti's own on Controls, Actions and Keybindings, where they can be
+	-- bound to any key or combo. Only in game: the main menu has no game
+	-- running to ask.
+	if INIT == "pause_menu" and core.get_key_actions then
+		local actions = core.get_key_actions()
+		local page = page_by_id.controls_actions_and_keybindings
+		if #actions > 0 and page then
+			page.content[#page.content + 1] = { heading = fgettext_ne("Game") }
+			for _, action in ipairs(actions) do
+				local entry = {
+					name = "keymap_game_" .. action.name,
+					readable_name = action.description,
+					type = "key",
+					default = action.default,
+					requires = { keyboard_mouse = true },
+					context = "client",
+					comment = "",
+				}
+				table.insert(core.full_settingtypes, entry)
+				page.content[#page.content + 1] = entry.name
+			end
+		end
+	end
+
 	-- insert after "touch_controls"
 	table.insert(page_by_id.controls_touchscreen.content, 2, touchscreen_layout)
 

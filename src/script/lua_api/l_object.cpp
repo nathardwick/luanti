@@ -2253,6 +2253,37 @@ int ObjectRef::l_get_chat_layout(lua_State *L)
 	return 1;
 }
 
+// ShedCraft: set_key_actions(self, list)
+// list = {{name = "shed_undo", description = "Undo", default = "..."}, ...}
+// Builtin sends core.registered_key_actions to each player who joins.
+int ObjectRef::l_set_key_actions(lua_State *L)
+{
+	NO_MAP_LOCK_REQUIRED;
+	ObjectRef *ref = checkObject<ObjectRef>(L, 1);
+	RemotePlayer *player = getplayer(ref);
+	if (player == nullptr)
+		return 0;
+	luaL_checktype(L, 2, LUA_TTABLE);
+
+	std::vector<KeyAction> actions;
+	size_t count = lua_objlen(L, 2);
+	for (size_t i = 1; i <= count; i++) {
+		lua_rawgeti(L, 2, i);
+		if (lua_istable(L, -1)) {
+			KeyAction action;
+			action.name = getstringfield_default(L, -1, "name", "");
+			action.description = getstringfield_default(L, -1, "description", action.name);
+			action.default_keys = getstringfield_default(L, -1, "default", "");
+			if (!action.name.empty())
+				actions.push_back(std::move(action));
+		}
+		lua_pop(L, 1);
+	}
+
+	getServer(L)->sendKeyActions(player, actions);
+	return 0;
+}
+
 // hud_get_hotbar_selected_image(self)
 int ObjectRef::l_hud_get_hotbar_selected_image(lua_State *L)
 {
@@ -3229,6 +3260,7 @@ luaL_Reg ObjectRef::methods[] = {
 	luamethod(ObjectRef, hud_get_hotbar_selected_image),
 	luamethod(ObjectRef, set_chat_layout), // ShedCraft
 	luamethod(ObjectRef, get_chat_layout), // ShedCraft
+	luamethod(ObjectRef, set_key_actions), // ShedCraft
 	luamethod(ObjectRef, set_sky),
 	luamethod(ObjectRef, get_sky),
 	luamethod(ObjectRef, get_sky_color),
