@@ -3432,6 +3432,18 @@ Elements
   text input dialog will simulate an <kbd>Enter</kbd> keypress.
 * Defaults to false when not specified (i.e. no tag for a field).
 
+### `field_send_on_edit[<name>;<send_on_edit>]`
+
+* ShedCraft engine 2 only (not in Luanti).
+* `<name>` is the name of a `field[]` or `textarea[]`.
+* If `<send_on_edit>` is true, every change to the field's text sends the
+  form's fields, as a button would, with `key_edit_field` set to `<name>`.
+  The formspec stays open.
+* While the field has focus, showing the form again (with the same
+  formname) keeps the text and cursor the player has, not the field's
+  default, so letters typed while the server was answering aren't lost.
+* Defaults to false when not specified.
+
 ### `field_close_on_enter[<name>;<close_on_enter>]`
 
 * `<name>` is the name of the field.

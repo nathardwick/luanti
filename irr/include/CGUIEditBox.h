@@ -106,6 +106,10 @@ public:
 	//! infinity.
 	void setMax(u32 max) override;
 
+	//! ShedCraft: the cursor's character index (see IGUIEditBox).
+	u32 getCursorIndex() const override;
+	void setCursorIndex(u32 index) override;
+
 	//! Returns maximum amount of characters, previously set by setMax();
 	u32 getMax() const override;
 

@@ -136,6 +136,15 @@ public:
 	//! Returns maximum amount of characters, previously set by setMax();
 	virtual u32 getMax() const = 0;
 
+	//! ShedCraft: where the text cursor is, as a character index (0 is
+	//! before the first character). Used to keep it in place when a
+	//! formspec is drawn again (field_send_on_edit[]).
+	virtual u32 getCursorIndex() const { return 0; }
+
+	//! ShedCraft: put the text cursor at a character index. An index past
+	//! the end puts it at the end.
+	virtual void setCursorIndex(u32 index) {}
+
 	//! Set the character used for the cursor.
 	/** By default it's "_" */
 	virtual void setCursorChar(const wchar_t cursorChar) = 0;

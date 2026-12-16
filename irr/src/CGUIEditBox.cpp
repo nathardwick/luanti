@@ -13,6 +13,7 @@
 #include "os.h"
 #include "Keycodes.h"
 #include <cwctype> // std::iswspace, std::iswpunct, std::iswalnum
+#include <algorithm> // std::min (ShedCraft: setCursorIndex)
 
 /*
 	todo:
@@ -906,6 +907,20 @@ void CGUIEditBox::draw()
 }
 
 //! Sets the new caption of this element.
+//! ShedCraft: the cursor's character index (see IGUIEditBox).
+u32 CGUIEditBox::getCursorIndex() const
+{
+	return CursorPos < 0 ? 0 : (u32)CursorPos;
+}
+
+//! ShedCraft: put the cursor at a character index, no further than the end.
+void CGUIEditBox::setCursorIndex(u32 index)
+{
+	CursorPos = (s32)std::min<u32>(index, Text.size());
+	setTextMarkers(0, 0);
+	calculateScrollPos();
+}
+
 void CGUIEditBox::setText(const wchar_t *text)
 {
 	Text = text;

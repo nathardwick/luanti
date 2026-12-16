@@ -1461,6 +1461,17 @@ void GUIFormSpecMenu::parseFieldEnterAfterEdit(parserData *data, const std::stri
 	field_enter_after_edit[parts[0]] = is_yes(parts[1]);
 }
 
+// ShedCraft: field_send_on_edit[<name>;<send_on_edit>]. The form is sent
+// on every edit of the field, with key_edit_field set to its name.
+void GUIFormSpecMenu::parseFieldSendOnEdit(parserData *data, const std::string &element)
+{
+	std::vector<std::string> parts;
+	if (!precheckElement("field_send_on_edit", element, 2, 2, parts))
+		return;
+
+	field_send_on_edit[parts[0]] = is_yes(parts[1]);
+}
+
 void GUIFormSpecMenu::parseFieldCloseOnEnter(parserData *data, const std::string &element)
 {
 	std::vector<std::string> parts;
@@ -1592,6 +1603,12 @@ void GUIFormSpecMenu::createTextField(parserData *data, FieldSpec &spec,
 	{
 		if (is_editable && spec.fname == m_focused_element)
 			Environment->setFocus(e);
+
+		// ShedCraft: put back the text being typed (field_send_on_edit[])
+		if (is_editable && m_kept_edit_field && spec.fname == *m_kept_edit_field) {
+			e->setText(m_kept_edit_text.c_str());
+			e->setCursorIndex(m_kept_edit_cursor);
+		}
 
 		EGUI_ALIGNMENT halign = get_halign(style);
 		EGUI_ALIGNMENT valign = gui::EGUIA_UPPERLEFT; // default for field[]
@@ -3126,6 +3143,7 @@ const std::unordered_map<std::string, std::function<void(GUIFormSpecMenu*, GUIFo
 		{"textlist",               &GUIFormSpecMenu::parseTextList},
 		{"dropdown",               &GUIFormSpecMenu::parseDropDown},
 		{"field_enter_after_edit", &GUIFormSpecMenu::parseFieldEnterAfterEdit},
+		{"field_send_on_edit",     &GUIFormSpecMenu::parseFieldSendOnEdit},
 		{"field_close_on_enter",   &GUIFormSpecMenu::parseFieldCloseOnEnter},
 		{"pwdfield",               &GUIFormSpecMenu::parsePwdField},
 		{"field",                  &GUIFormSpecMenu::parseField},
@@ -3218,7 +3236,24 @@ void GUIFormSpecMenu::regenerateGui(v2u32 screensize)
 				}
 			}
 		}
+
+		// ShedCraft: a focused field that sends on every edit keeps the
+		// player's own text and cursor, not the text the server sent,
+		// which may be a few letters behind (field_send_on_edit[]).
+		m_kept_edit_field = std::nullopt;
+		if (focused_element && isMyDescendant(focused_element) &&
+				focused_element->getType() == gui::EGUIET_EDIT_BOX &&
+				m_focused_element) {
+			auto it = field_send_on_edit.find(*m_focused_element);
+			if (it != field_send_on_edit.end() && it->second) {
+				auto *box = static_cast<gui::IGUIEditBox *>(focused_element);
+				m_kept_edit_field = *m_focused_element;
+				m_kept_edit_text = box->getText();
+				m_kept_edit_cursor = box->getCursorIndex();
+			}
+		}
 	} else {
+		m_kept_edit_field = std::nullopt;
 		// Don't keep old focus value
 		m_focused_element = std::nullopt;
 		// Discard active inventory list interaction
@@ -3261,6 +3296,7 @@ void GUIFormSpecMenu::regenerateGui(v2u32 screensize)
 	theme_by_type.clear();
 	m_clickthrough_elements.clear();
 	field_enter_after_edit.clear();
+	field_send_on_edit.clear();
 	field_close_on_enter.clear();
 	m_dropdown_index_event.clear();
 
@@ -4313,6 +4349,12 @@ void GUIFormSpecMenu::acceptInput(FormspecQuitMode quitmode)
 		if (!current_field_enter_pending.empty()) {
 			fields["key_enter_field"] = current_field_enter_pending;
 			current_field_enter_pending.clear();
+		}
+
+		// ShedCraft: field_send_on_edit[]
+		if (!current_field_edit_pending.empty()) {
+			fields["key_edit_field"] = current_field_edit_pending;
+			current_field_edit_pending.clear();
 		}
 
 		for (const GUIFormSpecMenu::FieldSpec &s : m_fields) {
@@ -5434,6 +5476,24 @@ bool GUIFormSpecMenu::OnEvent(const SEvent& event)
 				// move scroll_containers
 				for (const std::pair<std::string, GUIScrollContainer *> &c : m_scroll_containers)
 					c.second->onScrollEvent(event.GUIEvent.Caller);
+			}
+			break;
+
+		case gui::EGET_EDITBOX_CHANGED:
+			// ShedCraft: send the form on every edit of a field with
+			// field_send_on_edit[], naming it in key_edit_field.
+			if (caller_id <= ID_PROCEED_BTN)
+				break;
+
+			for (GUIFormSpecMenu::FieldSpec &s : m_fields) {
+				if (s.ftype == f_Unknown && s.fid == caller_id) {
+					auto it = field_send_on_edit.find(s.fname);
+					if (it != field_send_on_edit.end() && it->second) {
+						current_field_edit_pending = s.fname;
+						acceptInput();
+					}
+					break;
+				}
 			}
 			break;
 

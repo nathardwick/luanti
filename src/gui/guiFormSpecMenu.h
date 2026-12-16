@@ -369,6 +369,13 @@ protected:
 	std::vector<GUIInventoryList *> m_inventorylists;
 	std::vector<ListRingSpec> m_inventory_rings;
 	std::unordered_map<std::string, bool> field_enter_after_edit;
+	// ShedCraft: fields that send the form on every edit (field_send_on_edit[])
+	std::unordered_map<std::string, bool> field_send_on_edit;
+	// ShedCraft: a focused field_send_on_edit[] field's own text and cursor,
+	// kept while the form is drawn again so typing isn't lost
+	std::optional<std::string> m_kept_edit_field;
+	std::wstring m_kept_edit_text;
+	u32 m_kept_edit_cursor = 0;
 	std::unordered_map<std::string, bool> field_close_on_enter;
 	std::unordered_map<std::string, bool> m_dropdown_index_event;
 	std::vector<FieldSpec> m_fields;
@@ -467,6 +474,7 @@ private:
 
 	fs_key_pending current_keys_pending;
 	std::string current_field_enter_pending = "";
+	std::string current_field_edit_pending = ""; // ShedCraft: field_send_on_edit[]
 	std::vector<std::string> m_hovered_item_tooltips;
 
 	void removeAll();
@@ -492,6 +500,7 @@ private:
 	void parseTextList(parserData* data, const std::string &element);
 	void parseDropDown(parserData* data, const std::string &element);
 	void parseFieldEnterAfterEdit(parserData *data, const std::string &element);
+	void parseFieldSendOnEdit(parserData *data, const std::string &element);
 	void parseFieldCloseOnEnter(parserData *data, const std::string &element);
 	void parsePwdField(parserData* data, const std::string &element);
 	void parseField(parserData* data, const std::string &element);
