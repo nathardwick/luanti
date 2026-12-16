@@ -7,6 +7,7 @@
 #include "player.h"
 #include "constants.h"
 #include "lighting.h"
+#include "hud_element.h" // ChatLayout (ShedCraft)
 #include <string>
 
 class Client;
@@ -89,6 +90,7 @@ public:
 
 	std::string hotbar_image = "";
 	std::string hotbar_selected_image = "";
+	ChatLayout chat_layout; // ShedCraft: set_chat_layout
 	/// Temporary player inventory formspec. Empty value = feature inactive.
 	std::string inventory_formspec_override;
 

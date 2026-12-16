@@ -1356,6 +1356,10 @@ void Client::handleCommand_HudSetParam(NetworkPacket* pkt)
 	else if (param == HUD_PARAM_HOTBAR_SELECTED_IMAGE) {
 		player->hotbar_selected_image = value;
 	}
+	else if (param == HUD_PARAM_CHAT_LAYOUT) {
+		// ShedCraft: where the chat goes
+		player->chat_layout = ChatLayout::deSerialize(value);
+	}
 }
 
 void Client::handleCommand_HudSetSky(NetworkPacket* pkt)

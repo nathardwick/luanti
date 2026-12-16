@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "hud_element.h" // ChatLayout (ShedCraft)
+
 #include "irrlichttypes.h"
 #include <IGUIEnvironment.h>
 #include <memory>
@@ -102,6 +104,8 @@ private:
 	gui::IGUIStaticText *m_guitext_chat = nullptr; // Chat text
 	u32 m_recent_chat_count = 0;
 	core::rect<s32> m_current_chat_size{0, 0, 0, 0};
+	core::rect<s32> layoutChat(const v2u32 &window_size); // ShedCraft
+	ChatLayout m_chat_layout; // ShedCraft: where the game puts the chat
 
 	gui::IGUIStaticText *m_guitext_profiler = nullptr; // Profiler text
 	u8 m_profiler_current_page = 0;

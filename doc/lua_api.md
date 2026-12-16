@@ -9515,6 +9515,23 @@ You **must not** mix names and track numbers to refer to the same animation.
 * `hud_set_hotbar_selected_image(texturename)`
     * sets image for selected item of hotbar
 * `hud_get_hotbar_selected_image()`: returns texturename
+* `set_chat_layout(def)`: moves the chat. ShedCraft engine 2 only (not in
+  Luanti): check that the method exists before calling it.
+    * `def` is a table, each field optional, placed like a HUD element:
+        * `position`: `{x=, y=}`, a point on the screen as fractions of its
+          width and height. Default `{x=0, y=0}`.
+        * `offset`: `{x=, y=}`, in HUD pixels from that point, scaled like the
+          HUD (by `hud_scaling` and the screen's density). Default `{x=10, y=5}`.
+        * `alignment`: `{x=, y=}`, which side of the point the chat box is on:
+          -1 left of (or above) it, 0 centred on it, 1 right of (or below) it.
+          With `y = -1` the chat's bottom edge is at the point and new lines
+          push older ones up. Default `{x=1, y=1}`.
+        * `width`: the box's greatest width, as a fraction of the screen's
+          width. Default 0: as wide as there's room for on that side.
+    * `nil` puts the chat back where Luanti puts it (top left).
+    * Sent to the player only when it changes. An older client ignores it.
+* `get_chat_layout()`: returns the table last given to `set_chat_layout`
+  with every field filled in, or `nil`. ShedCraft engine 2 only.
 * `set_minimap_modes({mode, mode, ...}, selected_mode)`
     * Overrides the available minimap modes (and toggle order), and changes the
     selected mode.

@@ -22,6 +22,7 @@
 #include "renderingengine.h"
 #include "version.h"
 #include <IGUIFont.h>
+#include <algorithm> // std::clamp (ShedCraft: layoutChat)
 
 inline static const char *yawToDirectionString(int yaw)
 {
@@ -173,6 +174,9 @@ void GameUI::update(const RunStats &stats, Client *client, MapDrawControl *draw_
 		}
 	}
 
+	// ShedCraft: where the game wants the chat (set_chat_layout)
+	m_chat_layout = player->chat_layout;
+
 	// Hide chat when disabled by server or when console is visible
 	m_guitext_chat->setVisible(isChatVisible() && !chat_console->isVisible() && (player->hud_flags & HUD_FLAG_CHAT_VISIBLE));
 }
@@ -210,11 +214,59 @@ void GameUI::updateChatSize()
 	chat_size.LowerRightCorner.Y = std::min((s32)window_size.Y,
 			m_guitext_chat->getTextHeight() + chat_y);
 
+	// ShedCraft: the game's own place for the chat (set_chat_layout)
+	if (m_chat_layout.set)
+		chat_size = layoutChat(window_size);
+
 	if (chat_size == m_current_chat_size)
 		return;
 	m_current_chat_size = chat_size;
 
 	m_guitext_chat->setRelativePosition(chat_size);
+}
+
+// ShedCraft: the chat's box from the game's layout (see ChatLayout in
+// hud_element.h). Its width is worked out first, so the text is wrapped to
+// it before its height is measured.
+core::rect<s32> GameUI::layoutChat(const v2u32 &window_size)
+{
+	const s32 margin = 10;
+	const s32 screen_w = window_size.X;
+	const s32 screen_h = window_size.Y;
+	const f32 scale = g_settings->getFloat("hud_scaling", 0.5f, 20.0f) *
+			RenderingEngine::getDisplayDensity();
+	const ChatLayout &l = m_chat_layout;
+
+	const s32 point_x = l.position.X * screen_w + l.offset.X * scale;
+	const s32 point_y = l.position.Y * screen_h + l.offset.Y * scale;
+
+	// As wide as there's room for on the chosen side of the point.
+	s32 room;
+	if (l.alignment.X < 0)
+		room = point_x - margin;
+	else if (l.alignment.X > 0)
+		room = screen_w - margin - point_x;
+	else
+		room = 2 * std::min(point_x - margin, screen_w - margin - point_x);
+	s32 width = room;
+	if (l.width > 0)
+		width = std::min(width, (s32)(l.width * screen_w));
+	width = std::max(width, 50);
+
+	s32 left = point_x + width * (std::clamp(l.alignment.X, -1.0f, 1.0f) - 1.0f) / 2.0f;
+	left = std::clamp(left, 0, std::max(0, screen_w - width));
+
+	// Wrap the text to the new width before measuring how tall it is.
+	if (m_current_chat_size.getWidth() != width) {
+		m_guitext_chat->setRelativePosition(core::rect<s32>(left, 0, left + width, screen_h));
+		m_current_chat_size = core::rect<s32>(0, 0, 0, 0);
+	}
+	const s32 height = std::min(m_guitext_chat->getTextHeight(), screen_h);
+
+	s32 top = point_y + height * (std::clamp(l.alignment.Y, -1.0f, 1.0f) - 1.0f) / 2.0f;
+	top = std::clamp(top, 0, std::max(0, screen_h - height));
+
+	return core::rect<s32>(left, top, left + width, top + height);
 }
 
 void GameUI::updateProfiler()

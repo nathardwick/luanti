@@ -2193,6 +2193,66 @@ int ObjectRef::l_hud_set_hotbar_selected_image(lua_State *L)
 	return 1;
 }
 
+// ShedCraft: set_chat_layout(self, def or nil)
+// def = {position = {x, y}, alignment = {x, y}, offset = {x, y}, width = n},
+// each optional. nil puts the chat back in Luanti's own place.
+int ObjectRef::l_set_chat_layout(lua_State *L)
+{
+	NO_MAP_LOCK_REQUIRED;
+	ObjectRef *ref = checkObject<ObjectRef>(L, 1);
+	RemotePlayer *player = getplayer(ref);
+	if (player == nullptr)
+		return 0;
+
+	ChatLayout layout;
+	if (lua_istable(L, 2)) {
+		layout.set = true;
+		lua_getfield(L, 2, "position");
+		if (lua_istable(L, -1))
+			layout.position = read_v2f(L, -1);
+		lua_pop(L, 1);
+		lua_getfield(L, 2, "alignment");
+		if (lua_istable(L, -1))
+			layout.alignment = read_v2f(L, -1);
+		lua_pop(L, 1);
+		lua_getfield(L, 2, "offset");
+		if (lua_istable(L, -1))
+			layout.offset = read_v2f(L, -1);
+		lua_pop(L, 1);
+		layout.width = getfloatfield_default(L, 2, "width", 0.0f);
+	}
+
+	getServer(L)->hudSetChatLayout(player, layout);
+	return 0;
+}
+
+// ShedCraft: get_chat_layout(self): the table given to set_chat_layout,
+// with every field filled in, or nil when the chat is in Luanti's own place.
+int ObjectRef::l_get_chat_layout(lua_State *L)
+{
+	NO_MAP_LOCK_REQUIRED;
+	ObjectRef *ref = checkObject<ObjectRef>(L, 1);
+	RemotePlayer *player = getplayer(ref);
+	if (player == nullptr)
+		return 0;
+
+	const ChatLayout &layout = player->getChatLayout();
+	if (!layout.set) {
+		lua_pushnil(L);
+		return 1;
+	}
+	lua_newtable(L);
+	push_v2f(L, layout.position);
+	lua_setfield(L, -2, "position");
+	push_v2f(L, layout.alignment);
+	lua_setfield(L, -2, "alignment");
+	push_v2f(L, layout.offset);
+	lua_setfield(L, -2, "offset");
+	lua_pushnumber(L, layout.width);
+	lua_setfield(L, -2, "width");
+	return 1;
+}
+
 // hud_get_hotbar_selected_image(self)
 int ObjectRef::l_hud_get_hotbar_selected_image(lua_State *L)
 {
@@ -3167,6 +3227,8 @@ luaL_Reg ObjectRef::methods[] = {
 	luamethod(ObjectRef, hud_get_hotbar_image),
 	luamethod(ObjectRef, hud_set_hotbar_selected_image),
 	luamethod(ObjectRef, hud_get_hotbar_selected_image),
+	luamethod(ObjectRef, set_chat_layout), // ShedCraft
+	luamethod(ObjectRef, get_chat_layout), // ShedCraft
 	luamethod(ObjectRef, set_sky),
 	luamethod(ObjectRef, get_sky),
 	luamethod(ObjectRef, get_sky_color),

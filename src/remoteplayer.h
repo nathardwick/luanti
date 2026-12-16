@@ -10,6 +10,7 @@
 #include "player.h"
 #include "skyparams.h"
 #include "lighting.h"
+#include "hud_element.h" // ChatLayout (ShedCraft)
 #include "network/networkprotocol.h" // session_t
 
 class PlayerSAO;
@@ -69,6 +70,10 @@ public:
 	{
 		return hud_hotbar_selected_image;
 	}
+
+	// ShedCraft: where the chat goes (set_chat_layout)
+	void setChatLayout(const ChatLayout &layout) { hud_chat_layout = layout; }
+	const ChatLayout &getChatLayout() const { return hud_chat_layout; }
 
 	void setSky(const SkyboxParams &skybox_params)
 	{
@@ -149,6 +154,7 @@ private:
 	float m_day_night_ratio;
 	std::string hud_hotbar_image = "";
 	std::string hud_hotbar_selected_image = "";
+	ChatLayout hud_chat_layout; // ShedCraft: set_chat_layout
 
 	CloudParams m_cloud_params;
 

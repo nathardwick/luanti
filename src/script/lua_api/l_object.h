@@ -344,6 +344,12 @@ private:
 	// hud_get_hotbar_selected_image(self)
 	static int l_hud_get_hotbar_selected_image(lua_State *L);
 
+	// ShedCraft: set_chat_layout(self, def or nil)
+	static int l_set_chat_layout(lua_State *L);
+
+	// ShedCraft: get_chat_layout(self)
+	static int l_get_chat_layout(lua_State *L);
+
 	// set_sky(self, sky_parameters)
 	static int l_set_sky(lua_State *L);
 

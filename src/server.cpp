@@ -3666,6 +3666,20 @@ void Server::hudSetHotbarSelectedImage(RemotePlayer *player, const std::string &
 	SendHUDSetParam(player->getPeerId(), HUD_PARAM_HOTBAR_SELECTED_IMAGE, name);
 }
 
+// ShedCraft: where the chat goes. Sent only when it changes.
+void Server::hudSetChatLayout(RemotePlayer *player, const ChatLayout &layout)
+{
+	if (!player)
+		return;
+
+	const std::string value = layout.serialize();
+	if (player->getChatLayout().serialize() == value)
+		return;
+
+	player->setChatLayout(layout);
+	SendHUDSetParam(player->getPeerId(), HUD_PARAM_CHAT_LAYOUT, value);
+}
+
 Address Server::getPeerAddress(session_t peer_id)
 {
 	return getClient(peer_id, CS_Invalid)->getAddress();

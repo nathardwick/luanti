@@ -7,6 +7,7 @@
 
 #include "irrlichttypes_bloated.h"
 #include <string>
+#include <sstream>
 #include "util/enum_string.h"
 
 #define HUD_DIR_LEFT_RIGHT 0
@@ -38,6 +39,48 @@
 #define HUD_PARAM_HOTBAR_ITEMCOUNT 1
 #define HUD_PARAM_HOTBAR_IMAGE 2
 #define HUD_PARAM_HOTBAR_SELECTED_IMAGE 3
+// ShedCraft: where the chat goes (player:set_chat_layout). An older client
+// ignores a param it doesn't know.
+#define HUD_PARAM_CHAT_LAYOUT 4
+
+// ShedCraft: where a game puts the chat (player:set_chat_layout). Placed
+// like a HUD element: a point on the screen (position, fractions of the
+// screen), moved by offset (HUD pixels, scaled like the HUD), with the
+// chat box to one side of it (alignment: -1 left of or above the point,
+// 0 centred on it, 1 right of or below it). The box is as wide as the
+// screen allows on that side, or width (a fraction of the screen's width)
+// if that's less. Not set: Luanti's own place, top left.
+struct ChatLayout
+{
+	bool set = false;
+	v2f position{0.0f, 0.0f};
+	v2f alignment{1.0f, 1.0f};
+	v2f offset{10.0f, 5.0f};
+	f32 width = 0.0f;
+
+	// As sent to the client: empty when not set.
+	std::string serialize() const
+	{
+		if (!set)
+			return "";
+		std::ostringstream os;
+		os << position.X << " " << position.Y << " " << alignment.X << " "
+			<< alignment.Y << " " << offset.X << " " << offset.Y << " " << width;
+		return os.str();
+	}
+
+	static ChatLayout deSerialize(const std::string &value)
+	{
+		ChatLayout layout;
+		if (value.empty())
+			return layout;
+		std::istringstream is(value);
+		is >> layout.position.X >> layout.position.Y >> layout.alignment.X
+			>> layout.alignment.Y >> layout.offset.X >> layout.offset.Y >> layout.width;
+		layout.set = !is.fail();
+		return is.fail() ? ChatLayout() : layout;
+	}
+};
 
 #define HUD_HOTBAR_ITEMCOUNT_DEFAULT 8
 #define HUD_HOTBAR_ITEMCOUNT_MAX     32

@@ -378,6 +378,7 @@ public:
 	bool hudSetHotbarItemcount(RemotePlayer *player, s32 hotbar_itemcount);
 	void hudSetHotbarImage(RemotePlayer *player, const std::string &name);
 	void hudSetHotbarSelectedImage(RemotePlayer *player, const std::string &name);
+	void hudSetChatLayout(RemotePlayer *player, const ChatLayout &layout); // ShedCraft
 
 	/// @note this is only available for client state >= CS_HelloSent
 	Address getPeerAddress(session_t peer_id);
