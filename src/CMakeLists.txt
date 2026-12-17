@@ -1115,13 +1115,8 @@ if(BUILD_CLIENT AND NOT ANDROID)
 		CreateLegacyAlias(minetest_alias "${EXECUTABLE_OUTPUT_PATH}/minetest" ${PROJECT_NAME})
 	endif()
 
-	if(APPLE)
-		install(CODE "
-			set(BU_CHMOD_BUNDLE_ITEMS ON)
-			include(BundleUtilities)
-			fixup_bundle(\"\${CMAKE_INSTALL_PREFIX}/${BUNDLE_PATH}\" \"\" \"\${CMAKE_INSTALL_PREFIX}/${BINDIR}\")
-		" COMPONENT Runtime)
-	endif()
+	# ShedCraft: the Mac's fixup_bundle is at the end of this file, after the
+	# fonts and translations are installed.
 
 	if(USE_GETTEXT)
 		foreach(LOCALE ${GETTEXT_USED_LOCALES})
@@ -1166,4 +1161,17 @@ elseif (USE_GETTEXT)
 	endforeach()
 
 	add_custom_target(translations ALL COMMENT "mo-update" DEPENDS ${MO_FILES})
+endif()
+
+# ShedCraft: fixup_bundle copies the libraries into the Mac app. It runs last
+# so the fonts and translations are installed first: on a Mac building with
+# Homebrew's libraries it can fail (brotli's @rpath), and an install step
+# that fails stops every step after it, which left the app with no fonts
+# ("Failed to find a valid font").
+if(BUILD_CLIENT AND NOT ANDROID AND APPLE)
+	install(CODE "
+		set(BU_CHMOD_BUNDLE_ITEMS ON)
+		include(BundleUtilities)
+		fixup_bundle(\"\${CMAKE_INSTALL_PREFIX}/${BUNDLE_PATH}\" \"\" \"\${CMAKE_INSTALL_PREFIX}/${BINDIR}\")
+	" COMPONENT Runtime)
 endif()
