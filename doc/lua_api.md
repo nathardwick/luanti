@@ -6764,6 +6764,10 @@ Call these functions only at load time!
       Luanti's stored name for a key with no plain name
       (`"SYSTEM_SCANCODE_100"`). Left and right Ctrl, Shift and Alt are
       both `"Ctrl"`, `"Shift"`, `"Alt"`.
+    * The mouse wheel is `"Wheel Up"` (rolled away from the player) and
+      `"Wheel Down"` (stored as `MOUSE_WHEEL_UP` and `MOUSE_WHEEL_DOWN`).
+      Each notch is called twice, down and straight back up; a smooth
+      wheel or a touchpad sends a notch for each whole notch it has moved.
     * A key goes to the game as well as to anything Luanti does with it.
 * `core.register_key_action(name, def)`
     * ShedCraft engine 2 only. A game's own action, shown in the in-game
@@ -6786,6 +6790,12 @@ Call these functions only at load time!
     * Only the most specific combo held presses its action: holding
       Ctrl+Shift+Z presses an action on Ctrl+Shift+Z, not one on Ctrl+Z,
       and holding Ctrl+Z presses an action on Ctrl+Z, not one on Z.
+    * The mouse wheel can be an action's key or part of its combo:
+      `"Wheel Up"`, `"Alt+Wheel Down"`. Each notch presses the action and
+      lets it go at once (`on_press`, then `on_release`). While an action
+      uses the wheel in that direction with the keys held now, the wheel
+      doesn't change the hotbar slot; otherwise it does both. Only the
+      game's actions can be bound to the wheel: Luanti's own keys can't.
 * `core.is_key_down(player, key)`: whether `player` holds `key` (a plain or
   stored name). ShedCraft engine 2 only.
 * `core.is_action_down(player, name)`: whether `player` holds the keys of

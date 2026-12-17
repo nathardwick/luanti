@@ -587,6 +587,11 @@ function make.key(setting)
 					if setting.name:sub(1, 12) ~= "keymap_game_" then
 						local keys = value[i]:split("+")
 						value[i] = keys[#keys] or ""
+						-- The mouse wheel is for the game's actions only:
+						-- Luanti's own keys need a key that's held.
+						if value[i]:find("^MOUSE_WHEEL_") then
+							return true
+						end
 					end
 					core.settings:set(setting.name, table.concat(value, "|"))
 					return true

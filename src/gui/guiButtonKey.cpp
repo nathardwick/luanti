@@ -155,6 +155,17 @@ bool GUIButtonKey::OnEvent(const SEvent & event)
 				return true;
 			}
 			break;
+		case EMIE_MOUSE_WHEEL:
+			// ShedCraft: a notch of the wheel ends the combo, with any keys
+			// held (Alt+Wheel Up), because the wheel is never held down.
+			if (capturing && event.MouseInput.Wheel != 0.0f) {
+				addCapturedKey(KeyPress::mouseWheel(event.MouseInput.Wheel > 0));
+				setPressed(false);
+				cancelCapture();
+				sendKey();
+				return true;
+			}
+			break;
 		default:
 			break;
 		}

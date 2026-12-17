@@ -31,6 +31,7 @@ public:
 		GAMEPAD_BUTTON, ///< Gamepad button
 		GAMEPAD_AXIS_PLUS, ///< Gamepad axis in the positive direction
 		GAMEPAD_AXIS_MINUS, ///< Gamepad axis in the negative direction
+		MOUSE_WHEEL, ///< ShedCraft: one notch of the mouse wheel (1 up, 2 down)
 	};
 
 	/// Type of the input device
@@ -51,6 +52,11 @@ public:
 	KeyPress(const SEvent::SGamepadButtonEvent &in);
 	KeyPress(const SEvent::SGamepadAxisEvent &in);
 	KeyPress(GameKeyType key) : value(key) {}
+
+	// ShedCraft: one notch of the mouse wheel, rolled up (away from the
+	// player) or down. Stored as MOUSE_WHEEL_UP and MOUSE_WHEEL_DOWN. It
+	// has no "let go", so only the game's own actions use it.
+	static KeyPress mouseWheel(bool up);
 
 	// Get a string representation that is suitable for use in minetest.conf
 	std::string sym() const;
@@ -98,7 +104,7 @@ private:
 	// The same data type may be used for different variants, so this should be indexed using InputType.
 	// The get, getIf, and emplace methods are wrappers for their std::variant counterparts. This allows using
 	// InputType enum values instead of numeric indices.
-	using value_type = std::variant<u32, u32, GameKeyType, GamepadButton, GamepadAxis, GamepadAxis>;
+	using value_type = std::variant<u32, u32, GameKeyType, GamepadButton, GamepadAxis, GamepadAxis, u32>;
 
 	template<InputType I>
 	using value_alternative_t = std::variant_alternative_t<static_cast<size_t>(I), value_type>;

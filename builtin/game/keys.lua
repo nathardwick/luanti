@@ -21,6 +21,11 @@ Keys go by plain names: "A" to "Z", "0" to "9", "F1" to "F12", "Ctrl",
 "Shift", "Alt", "Tab" and the rest in the table below. "Ctrl", "Shift" and
 "Alt" are either one of the pair. A key not in the table goes by Luanti's
 stored name for it, such as "SYSTEM_SCANCODE_100".
+
+The mouse wheel is "Wheel Up" (rolled away from the player) and "Wheel Down".
+Each notch is a key that goes down and straight back up, so an action can be
+"Wheel Up" or a combo such as "Alt+Wheel Up". While an action uses the wheel
+with the keys held, the wheel doesn't change the hotbar slot.
 ]]
 
 -- Luanti stores a key by its SDL scancode, and a mouse button by its number.
@@ -85,6 +90,9 @@ add_key("Middle mouse", "MOUSE_BUTTON_2")
 add_key("Right mouse", "MOUSE_BUTTON_3")
 add_key("Mouse 4", "MOUSE_BUTTON_4")
 add_key("Mouse 5", "MOUSE_BUTTON_5")
+-- One notch of the mouse wheel: a key that goes down and straight back up.
+add_key("Wheel Up", "MOUSE_WHEEL_UP")
+add_key("Wheel Down", "MOUSE_WHEEL_DOWN")
 
 -- A key's plain name, or its stored name when it has none.
 function core.get_key_name(stored)
@@ -104,7 +112,8 @@ local function to_setting(keys)
 		for _, key in ipairs(combo:split("+")) do
 			local names = stored_names_of[key:lower()]
 			if not names and not key:find("^SYSTEM_SCANCODE_%d+$") and
-					not key:find("^MOUSE_BUTTON_%d+$") then
+					not key:find("^MOUSE_BUTTON_%d+$") and
+					not key:find("^MOUSE_WHEEL_[UPDOWN]+$") then
 				error("Unknown key \"" .. key .. "\" in \"" .. keys .. "\"", 3)
 			end
 			parts[#parts + 1] = names and names[1] or key

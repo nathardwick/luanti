@@ -281,8 +281,20 @@ void KeyPress::loadFromKey(EKEY_CODE keycode, wchar_t keychar)
 	emplace<InputType::KEYBOARD>(scancode);
 }
 
+KeyPress KeyPress::mouseWheel(bool up)
+{
+	KeyPress kp;
+	kp.emplace<InputType::MOUSE_WHEEL>(up ? 1 : 2);
+	return kp;
+}
+
 KeyPress::KeyPress(const std::string &name)
 {
+	// ShedCraft: the mouse wheel
+	if (name == "MOUSE_WHEEL_UP" || name == "MOUSE_WHEEL_DOWN") {
+		emplace<InputType::MOUSE_WHEEL>(name == "MOUSE_WHEEL_UP" ? 1 : 2);
+		return;
+	}
 	if (loadUnsignedFromPrefix<InputType::KEYBOARD>(name, "SYSTEM_SCANCODE_"))
 		return;
 	if (loadUnsignedFromPrefix<InputType::MOUSE_BUTTON>(name, "MOUSE_BUTTON_"))
@@ -349,6 +361,8 @@ std::string KeyPress::sym() const
 		return "GAMEPAD_AXIS_PLUS_" + std::to_string(getCast<InputType::GAMEPAD_AXIS_PLUS, u8>());
 	case InputType::GAMEPAD_AXIS_MINUS:
 		return "GAMEPAD_AXIS_MINUS_" + std::to_string(getCast<InputType::GAMEPAD_AXIS_MINUS, u8>());
+	case InputType::MOUSE_WHEEL:
+		return get<InputType::MOUSE_WHEEL>() == 1 ? "MOUSE_WHEEL_UP" : "MOUSE_WHEEL_DOWN";
 	default:
 		return "";
 	}
@@ -490,6 +504,10 @@ std::string KeyPress::name() const
 			return fmtgettext("Gamepad Axis %d -", axis);
 		}
 	}
+	case InputType::MOUSE_WHEEL:
+		// ShedCraft
+		return get<InputType::MOUSE_WHEEL>() == 1 ?
+				strgettext("Wheel Up") : strgettext("Wheel Down");
 	default:
 		return "";
 	}
@@ -539,6 +557,8 @@ KeyPress::operator bool() const
 		return get<InputType::GAMEPAD_AXIS_PLUS>() < GamepadAxis::COUNT;
 	case InputType::GAMEPAD_AXIS_MINUS:
 		return get<InputType::GAMEPAD_AXIS_MINUS>() < GamepadAxis::COUNT;
+	case InputType::MOUSE_WHEEL:
+		return get<InputType::MOUSE_WHEEL>() == 1 || get<InputType::MOUSE_WHEEL>() == 2;
 	default:
 		return false;
 	}
@@ -552,6 +572,7 @@ KeyPress::InputSourceType KeyPress::getSourceType() const
 	case InputType::KEYBOARD:
 		return InputSourceType::KEYBOARD;
 	case InputType::MOUSE_BUTTON:
+	case InputType::MOUSE_WHEEL:
 		return InputSourceType::MOUSE;
 	case InputType::GAME_ACTION:
 		return InputSourceType::TOUCHSCREEN;

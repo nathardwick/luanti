@@ -189,6 +189,13 @@ private:
 	// are down, the keys a held combo has taken from Luanti's own controls,
 	// and the changes not yet taken
 	void updateGameActions();
+	std::vector<std::pair<std::string, std::string>> gameActionBindings() const;
+	std::set<std::string> gameKeysHeld() const;
+	// The mouse wheel: whether it's the game's (see inputhandler.cpp), and
+	// part of a notch not yet sent
+	bool wheelForGame(f32 amount);
+	std::set<std::string> actionsForWheel(bool up) const;
+	f32 gameWheel = 0.0f;
 	std::set<KeyPress> gameKeysDown;
 	std::vector<std::string> gameActionNames;
 	std::set<std::string> gameActionsDown;

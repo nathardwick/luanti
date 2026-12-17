@@ -4,6 +4,7 @@
 // Copyright (C) 2017 nerzhul, Loic Blot <loic.blot@unix-experience.fr>
 
 #include "porting.h"
+#include <cmath>
 #include "settings.h"
 #include "util/numeric.h"
 #include "inputhandler.h"
@@ -159,7 +160,7 @@ void MyEventReceiver::setGameActions(const std::vector<std::string> &names)
 	control they hold now is let go, and their presses don't reach Luanti
 	(OnEvent) until each is let go. Runs only when a key goes down or up.
 */
-void MyEventReceiver::updateGameActions()
+std::vector<std::pair<std::string, std::string>> MyEventReceiver::gameActionBindings() const
 {
 	std::vector<std::pair<std::string, std::string>> bindings;
 	for (const auto &name : gameActionNames) {
@@ -167,11 +168,21 @@ void MyEventReceiver::updateGameActions()
 		if (g_settings->exists(setting))
 			bindings.emplace_back(name, g_settings->get(setting));
 	}
+	return bindings;
+}
+
+std::set<std::string> MyEventReceiver::gameKeysHeld() const
+{
 	std::set<std::string> held;
 	for (const auto &key : gameKeysDown)
 		held.insert(key.sym());
+	return held;
+}
 
-	HeldKeyActions now = work_out_held_key_actions(bindings, held);
+void MyEventReceiver::updateGameActions()
+{
+	HeldKeyActions now = work_out_held_key_actions(gameActionBindings(),
+			gameKeysHeld());
 
 	for (const auto &name : gameActionsDown) {
 		if (now.actions.count(name) == 0)
@@ -189,6 +200,52 @@ void MyEventReceiver::updateGameActions()
 			setKeyDown(key, 0); // let go of the Luanti control it held
 		}
 	}
+}
+
+/*
+	ShedCraft: the mouse wheel for the game. A notch is a key that goes down
+	and straight back up (MOUSE_WHEEL_UP or MOUSE_WHEEL_DOWN), so it can be
+	part of a combo with the keys held (Alt+Wheel Up). Returns the game's
+	actions it presses: the ones it adds to what the held keys press already,
+	by the rules in key_action.h.
+*/
+std::set<std::string> MyEventReceiver::actionsForWheel(bool up) const
+{
+	std::set<std::string> held = gameKeysHeld();
+	held.insert(KeyPress::mouseWheel(up).sym());
+	HeldKeyActions with_wheel = work_out_held_key_actions(gameActionBindings(), held);
+	std::set<std::string> pressed;
+	for (const auto &name : with_wheel.actions) {
+		if (gameActionsDown.count(name) == 0)
+			pressed.insert(name);
+	}
+	return pressed;
+}
+
+bool MyEventReceiver::wheelForGame(f32 amount)
+{
+	// While one of the game's actions uses the wheel in this direction with
+	// the keys held now, the wheel is the game's: it doesn't change the
+	// hotbar slot. Decided on every movement, even part of a notch, so a
+	// smooth wheel or a touchpad can't creep the hotbar along.
+	bool up = amount > 0;
+	bool taken = !actionsForWheel(up).empty();
+
+	// Whole notches go to the game. Part of a notch is kept for the next.
+	if ((gameWheel > 0) != up)
+		gameWheel = 0; // changed direction
+	gameWheel += amount;
+	while (std::fabs(gameWheel) >= 1.0f) {
+		gameWheel -= up ? 1.0f : -1.0f;
+		const std::string sym = KeyPress::mouseWheel(up).sym();
+		gameKeyEvents.push_back({KEY_EVENT_KEY, sym, true});
+		gameKeyEvents.push_back({KEY_EVENT_KEY, sym, false});
+		for (const auto &name : actionsForWheel(up)) {
+			gameKeyEvents.push_back({KEY_EVENT_ACTION, name, true});
+			gameKeyEvents.push_back({KEY_EVENT_ACTION, name, false});
+		}
+	}
+	return taken;
 }
 
 void MyEventReceiver::takeGameKeyEvents(bool focused,
@@ -343,7 +400,10 @@ bool MyEventReceiver::OnEvent(const SEvent &event)
 		g_touchcontrols->translateEvent(event);
 		return true;
 	} else if (event.EventType == EET_MOUSE_INPUT_EVENT && event.MouseInput.Event == EMIE_MOUSE_WHEEL) {
-		mouse_wheel += event.MouseInput.Wheel;
+		// ShedCraft: the game hears the wheel too, and when one of its
+		// actions uses it, the hotbar doesn't move.
+		if (!wheelForGame(event.MouseInput.Wheel))
+			mouse_wheel += event.MouseInput.Wheel;
 	} else if (event.EventType == EET_MOUSE_INPUT_EVENT && event.MouseInput.Event == EMIE_MOUSE_MOVED) {
 		mouse_movement.X += event.MouseInput.XRel;
 		mouse_movement.Y += event.MouseInput.YRel;
