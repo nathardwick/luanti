@@ -458,6 +458,7 @@ set(independent_SRCS
 	hud_element.cpp
 	inventory.cpp
 	itemstackmetadata.cpp
+	key_action.cpp
 	lighting.cpp
 	log.cpp
 	metadata.cpp

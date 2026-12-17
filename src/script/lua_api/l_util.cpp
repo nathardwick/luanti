@@ -3,6 +3,7 @@
 // Copyright (C) 2013 celeron55, Perttu Ahola <celeron55@gmail.com>
 
 #include "lua_api/l_util.h"
+#include "key_action.h"
 #include "lua_api/l_internal.h"
 #include "lua_api/l_settings.h"
 #include "common/c_converter.h"
@@ -734,11 +735,51 @@ int ModApiUtil::l_strip_escapes(lua_State *L)
 	return 1;
 }
 
+// ShedCraft: get_held_key_actions(bindings, held)
+// bindings = {[action name] = "key setting", ...}, held = {stored name, ...}.
+// Returns the actions the held keys press and the keys they take from
+// Luanti's own controls, each a sorted list. The same rule as the player's
+// client (work_out_held_key_actions in key_action.h).
+int ModApiUtil::l_get_held_key_actions(lua_State *L)
+{
+	NO_MAP_LOCK_REQUIRED;
+	luaL_checktype(L, 1, LUA_TTABLE);
+	luaL_checktype(L, 2, LUA_TTABLE);
+
+	std::vector<std::pair<std::string, std::string>> bindings;
+	lua_pushnil(L);
+	while (lua_next(L, 1) != 0) {
+		if (lua_type(L, -2) == LUA_TSTRING && lua_type(L, -1) == LUA_TSTRING)
+			bindings.emplace_back(lua_tostring(L, -2), lua_tostring(L, -1));
+		lua_pop(L, 1);
+	}
+	std::set<std::string> held;
+	size_t count = lua_objlen(L, 2);
+	for (size_t i = 1; i <= count; i++) {
+		lua_rawgeti(L, 2, i);
+		if (lua_type(L, -1) == LUA_TSTRING)
+			held.insert(lua_tostring(L, -1));
+		lua_pop(L, 1);
+	}
+
+	HeldKeyActions result = work_out_held_key_actions(bindings, held);
+	for (const auto *list : {&result.actions, &result.taken_keys}) {
+		lua_createtable(L, list->size(), 0);
+		int i = 1;
+		for (const auto &name : *list) {
+			lua_pushstring(L, name.c_str());
+			lua_rawseti(L, -2, i++);
+		}
+	}
+	return 2;
+}
+
 void ModApiUtil::Initialize(lua_State *L, int top)
 {
 	API_FCT(log);
 
 	API_FCT(get_us_time);
+	API_FCT(get_held_key_actions); // ShedCraft
 
 	API_FCT(parse_json);
 	API_FCT(write_json);

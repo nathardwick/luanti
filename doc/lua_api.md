@@ -6779,14 +6779,25 @@ Call these functions only at load time!
         * `on_press = function(player)`: when all of the action's keys are
           held.
         * `on_release = function(player)`: when they no longer are.
-    * Holding the action's keys also presses any of Luanti's own controls
-      bound to one of them.
+    * While a combo of two or more keys presses its action, its keys don't
+      also do their jobs in Luanti's own controls: Ctrl+Z doesn't press
+      Zoom. Each key works as normal again once it's let go. An action on
+      a single key takes nothing: that key does its Luanti job as well.
+    * Only the most specific combo held presses its action: holding
+      Ctrl+Shift+Z presses an action on Ctrl+Shift+Z, not one on Ctrl+Z,
+      and holding Ctrl+Z presses an action on Ctrl+Z, not one on Z.
 * `core.is_key_down(player, key)`: whether `player` holds `key` (a plain or
   stored name). ShedCraft engine 2 only.
 * `core.is_action_down(player, name)`: whether `player` holds the keys of
   the action `name`. ShedCraft engine 2 only.
 * `core.get_key_name(stored_name)`: a key's plain name, or `stored_name`
   when it has none. ShedCraft engine 2 only.
+* `core.get_held_key_actions(bindings, held)`: the rule a player's Luanti
+  uses to decide which actions held keys press. `bindings` is
+  `{[action name] = key setting}` and `held` a list of keys, both by
+  Luanti's stored names (`"SYSTEM_SCANCODE_224"`). Returns two sorted lists:
+  the actions pressed, and the keys taken from Luanti's own controls.
+  ShedCraft engine 2 only.
 
 * `core.register_on_player_receive_fields(function(player, formname, fields))`
     * Called when the server received input from `player`.

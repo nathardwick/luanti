@@ -28,6 +28,9 @@ private:
 	// get us precision time
 	static int l_get_us_time(lua_State *L);
 
+	// ShedCraft: get_held_key_actions(bindings, held)
+	static int l_get_held_key_actions(lua_State *L);
+
 	// get_us_time() for SSCSM. less precise
 	static int l_get_us_time_sscsm(lua_State *L);
 

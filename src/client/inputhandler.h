@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <utility>
 #include "keycode.h"
+#include "key_action.h"
 #include "settings.h"
 #include "util/string.h"
 
@@ -70,11 +71,15 @@ public:
 		return a;
 	}
 
-	// ShedCraft: every keyboard key and mouse button that went down or up
-	// since the last call, by its stored name, for the game (engine 2). With
-	// focused false (a window or the chat is open), what was held counts as
-	// let go, and nothing new is kept.
-	void takeGameKeyEvents(bool focused, std::vector<std::pair<std::string, bool>> &out);
+	// ShedCraft: the game's own actions, by name (from the server). Each
+	// one's keys are read from the setting keymap_game_<name>.
+	void setGameActions(const std::vector<std::string> &names);
+
+	// ShedCraft: every keyboard key and mouse button, and every one of the
+	// game's actions, that went down or up since the last call, for the
+	// game (engine 2). With focused false (a window or the chat is open),
+	// what was held counts as let go, and nothing new is kept.
+	void takeGameKeyEvents(bool focused, std::vector<GameKeyEvent> &out);
 
 	void clearInput()
 	{
@@ -180,9 +185,15 @@ private:
 	// List of keys we listen for
 	std::unordered_map<KeyPress, GameKeyType> keysListenedFor;
 
-	// ShedCraft: keys held down for the game, and changes not yet taken
+	// ShedCraft: keys held down for the game, the game's actions and which
+	// are down, the keys a held combo has taken from Luanti's own controls,
+	// and the changes not yet taken
+	void updateGameActions();
 	std::set<KeyPress> gameKeysDown;
-	std::vector<std::pair<std::string, bool>> gameKeyEvents;
+	std::vector<std::string> gameActionNames;
+	std::set<std::string> gameActionsDown;
+	std::set<KeyPress> comboKeys;
+	std::vector<GameKeyEvent> gameKeyEvents;
 
 	// Intentionally not reset by clearInput/releaseAllKeys.
 	bool fullscreen_is_down = false;
@@ -245,9 +256,10 @@ public:
 	virtual void clear() {}
 	virtual void releaseAllKeys() {}
 
-	// ShedCraft: see MyEventReceiver::takeGameKeyEvents
+	// ShedCraft: see MyEventReceiver
+	virtual void setGameActions(const std::vector<std::string> &names) {}
 	virtual void takeGameKeyEvents(bool focused,
-			std::vector<std::pair<std::string, bool>> &out) {}
+			std::vector<GameKeyEvent> &out) {}
 
 	static void settingChangedCallback(const std::string &name, void *data)
 	{
@@ -326,8 +338,13 @@ public:
 		m_receiver->releaseAllKeys();
 	}
 
+	void setGameActions(const std::vector<std::string> &names)
+	{
+		m_receiver->setGameActions(names);
+	}
+
 	void takeGameKeyEvents(bool focused,
-			std::vector<std::pair<std::string, bool>> &out)
+			std::vector<GameKeyEvent> &out)
 	{
 		m_receiver->takeGameKeyEvents(focused, out);
 	}

@@ -383,10 +383,8 @@ private:
 	bool m_camera_offset_changed = false;
 	bool m_game_focused = false;
 
-	// ShedCraft: keys held down, by stored name, and the game's actions
-	// that are down, for TOSERVER_KEY_EVENT
-	std::set<std::string> m_game_keys_down;
-	std::set<std::string> m_game_actions_down;
+	// ShedCraft: whether the receiver has the game's actions
+	bool m_game_actions_given = false;
 
 	bool m_does_lost_focus_pause_game = false;
 

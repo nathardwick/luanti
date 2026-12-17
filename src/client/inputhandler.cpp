@@ -146,22 +146,71 @@ bool MyEventReceiver::WasKeyDown(GameKeyType key)
 	return b;
 }
 
+void MyEventReceiver::setGameActions(const std::vector<std::string> &names)
+{
+	gameActionNames = names;
+	updateGameActions();
+}
+
+/*
+	ShedCraft: works out which of the game's actions the held keys press, by
+	the rules in key_action.h, and queues each change. The keys of a pressed
+	combo of two or more keys are taken from Luanti's own controls: any
+	control they hold now is let go, and their presses don't reach Luanti
+	(OnEvent) until each is let go. Runs only when a key goes down or up.
+*/
+void MyEventReceiver::updateGameActions()
+{
+	std::vector<std::pair<std::string, std::string>> bindings;
+	for (const auto &name : gameActionNames) {
+		const std::string setting = "keymap_game_" + name;
+		if (g_settings->exists(setting))
+			bindings.emplace_back(name, g_settings->get(setting));
+	}
+	std::set<std::string> held;
+	for (const auto &key : gameKeysDown)
+		held.insert(key.sym());
+
+	HeldKeyActions now = work_out_held_key_actions(bindings, held);
+
+	for (const auto &name : gameActionsDown) {
+		if (now.actions.count(name) == 0)
+			gameKeyEvents.push_back({KEY_EVENT_ACTION, name, false});
+	}
+	for (const auto &name : now.actions) {
+		if (gameActionsDown.count(name) == 0)
+			gameKeyEvents.push_back({KEY_EVENT_ACTION, name, true});
+	}
+	gameActionsDown = now.actions;
+
+	for (const auto &key : gameKeysDown) {
+		if (now.taken_keys.count(key.sym()) > 0 && comboKeys.count(key) == 0) {
+			comboKeys.insert(key);
+			setKeyDown(key, 0); // let go of the Luanti control it held
+		}
+	}
+}
+
 void MyEventReceiver::takeGameKeyEvents(bool focused,
-		std::vector<std::pair<std::string, bool>> &out)
+		std::vector<GameKeyEvent> &out)
 {
 	if (focused) {
 		out.insert(out.end(), gameKeyEvents.begin(), gameKeyEvents.end());
 	} else {
-		// A window or the chat is open: anything held is let go. Keys let go
-		// meanwhile are passed on; the game ignores a key let go that it
-		// never had pressed.
+		// A window or the chat is open: anything held is let go. Keys and
+		// actions let go meanwhile are passed on; the game ignores one let
+		// go that it never had pressed.
 		for (const auto &event : gameKeyEvents) {
-			if (!event.second)
+			if (!event.down)
 				out.push_back(event);
 		}
 		for (const auto &key : gameKeysDown)
-			out.emplace_back(key.sym(), false);
+			out.push_back({KEY_EVENT_KEY, key.sym(), false});
+		for (const auto &name : gameActionsDown)
+			out.push_back({KEY_EVENT_ACTION, name, false});
 		gameKeysDown.clear();
+		gameActionsDown.clear();
+		comboKeys.clear();
 	}
 	gameKeyEvents.clear();
 }
@@ -310,12 +359,20 @@ bool MyEventReceiver::OnEvent(const SEvent &event)
 				type == KeyPress::InputType::MOUSE_BUTTON) {
 			bool down = kpevent.isPressed();
 			bool was_down = gameKeysDown.count(kpevent.key) > 0;
-			if (down && !was_down) {
-				gameKeysDown.insert(kpevent.key);
-				gameKeyEvents.emplace_back(kpevent.key.sym(), true);
-			} else if (!down && was_down) {
-				gameKeysDown.erase(kpevent.key);
-				gameKeyEvents.emplace_back(kpevent.key.sym(), false);
+			if (down != was_down) {
+				if (down)
+					gameKeysDown.insert(kpevent.key);
+				else
+					gameKeysDown.erase(kpevent.key);
+				gameKeyEvents.push_back({KEY_EVENT_KEY, kpevent.key.sym(), down});
+				updateGameActions();
+			}
+			// A key a held combo has taken doesn't do its Luanti job, until
+			// it's let go.
+			if (comboKeys.count(kpevent.key) > 0) {
+				if (!down)
+					comboKeys.erase(kpevent.key);
+				return true;
 			}
 		}
 		setKeyDown(kpevent.key, kpevent.analog_value);

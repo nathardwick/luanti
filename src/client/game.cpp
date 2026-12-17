@@ -1426,68 +1426,30 @@ void Game::processUserInput(f32 dtime)
 }
 
 
-// ShedCraft: whether every key of a combo ("SYSTEM_SCANCODE_224+...") is held
-static bool combo_is_down(const std::string &combo, const std::set<std::string> &down)
-{
-	auto keys = str_split(combo, '+');
-	if (keys.empty())
-		return false;
-	for (const auto &key : keys) {
-		if (down.count(key) == 0)
-			return false;
-	}
-	return true;
-}
-
-
 /*
 	ShedCraft: tells the game about keys (engine 2). Every key and mouse button
 	that went down or up goes to the server, and so does each of the game's own
-	actions whose key or combo is now all held, or no longer is. Only for a
-	server that sent its actions (TOCLIENT_KEY_ACTIONS), so a server that
-	doesn't know the message never gets it. Runs only when a key changed.
+	actions pressed or let go (worked out where keys reach Luanti's controls,
+	MyEventReceiver::updateGameActions). Only for a server that sent its
+	actions (TOCLIENT_KEY_ACTIONS), so a server that doesn't know the message
+	never gets it.
 */
 void Game::processGameKeys()
 {
-	std::vector<std::pair<std::string, bool>> events;
+	if (client->wantsKeyEvents() && !m_game_actions_given) {
+		std::vector<std::string> names;
+		for (const auto &action : client->getKeyActions())
+			names.push_back(action.name);
+		input->setGameActions(names);
+		m_game_actions_given = true;
+	}
+
+	std::vector<GameKeyEvent> events;
 	input->takeGameKeyEvents(m_game_focused, events);
-	if (events.empty() || !client->wantsKeyEvents())
+	if (!client->wantsKeyEvents())
 		return;
-
-	for (const auto &event : events) {
-		bool was_down = m_game_keys_down.count(event.first) > 0;
-		if (event.second == was_down)
-			continue;
-		if (event.second)
-			m_game_keys_down.insert(event.first);
-		else
-			m_game_keys_down.erase(event.first);
-		client->sendKeyEvent(KEY_EVENT_KEY, event.second, event.first);
-	}
-
-	for (const auto &action : client->getKeyActions()) {
-		// The player's own choice in Settings, Controls, or the default.
-		// Alternatives are joined with "|", like Luanti's own keys.
-		const std::string setting_name = "keymap_game_" + action.name;
-		if (!g_settings->exists(setting_name))
-			continue;
-		std::string setting = g_settings->get(setting_name);
-		bool down = false;
-		for (const auto &combo : str_split(setting, '|')) {
-			if (combo_is_down(combo, m_game_keys_down)) {
-				down = true;
-				break;
-			}
-		}
-		bool was_down = m_game_actions_down.count(action.name) > 0;
-		if (down == was_down)
-			continue;
-		if (down)
-			m_game_actions_down.insert(action.name);
-		else
-			m_game_actions_down.erase(action.name);
-		client->sendKeyEvent(KEY_EVENT_ACTION, down, action.name);
-	}
+	for (const auto &event : events)
+		client->sendKeyEvent(event.kind, event.down, event.name);
 }
 
 
