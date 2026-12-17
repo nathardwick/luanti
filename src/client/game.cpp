@@ -1437,10 +1437,13 @@ void Game::processUserInput(f32 dtime)
 void Game::processGameKeys()
 {
 	if (client->wantsKeyEvents() && !m_game_actions_given) {
-		std::vector<std::string> names;
-		for (const auto &action : client->getKeyActions())
+		std::vector<std::string> names, window_names;
+		for (const auto &action : client->getKeyActions()) {
 			names.push_back(action.name);
-		input->setGameActions(names);
+			if (action.in_windows)
+				window_names.push_back(action.name);
+		}
+		input->setGameActions(names, window_names);
 		m_game_actions_given = true;
 	}
 
@@ -1456,7 +1459,10 @@ void Game::processGameKeys()
 void Game::processKeyInput()
 {
 	if (wasKeyDown(KeyType::DROP)) {
-		dropSelectedItem(isKeyDown(KeyType::SNEAK));
+		// ShedCraft: the drop key drops one item, and Sneak with it the
+		// whole stack (Luanti's own is the other way round). Dragging a
+		// stack out of a window still drops the whole stack.
+		dropSelectedItem(!isKeyDown(KeyType::SNEAK));
 	} else if (wasKeyDown(KeyType::AUTOFORWARD)) {
 		toggleAutoforward();
 	} else if (wasKeyDown(KeyType::BACKWARD)) {

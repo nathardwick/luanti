@@ -9,7 +9,9 @@ ShedCraft engine 2: keys for the game.
 The player's client tells the server about every keyboard key and mouse button
 that goes down or up while the game has focus (no window or chat open), and
 about each of the game's own actions whose key or combo is held, or no longer
-is. The engine calls core.on_key_event below for each.
+is. An action registered with in_windows = true is also pressed and let go
+while a window is open, by keyboard keys only, and not while the player is
+typing in a text box. The engine calls core.on_key_event below for each.
 
 	core.register_key_action(name, def)  an action shown in Settings, Controls
 	core.register_on_key(function(player, key, down))
@@ -137,11 +139,21 @@ function core.register_key_action(name, def)
 	def.description = def.description or name
 	def.default = def.default or ""
 	def.default_setting = to_setting(def.default)
+	-- Luanti's own controls it may share a key with, by their names in
+	-- Settings without "keymap_" ("sneak"): Settings doesn't warn about those.
+	local shares = {}
+	for _, control in ipairs(def.shares_keys_with or {}) do
+		assert(type(control) == "string" and control:find("^[%w_]+$"),
+			"shares_keys_with lists Luanti's controls, such as \"sneak\"")
+		shares[#shares + 1] = "keymap_" .. control
+	end
 	core.registered_key_actions[name] = def
 	action_list[#action_list + 1] = {
 		name = name,
 		description = def.description,
 		default = def.default_setting,
+		in_windows = def.in_windows == true,
+		shares_keys_with = shares,
 	}
 end
 

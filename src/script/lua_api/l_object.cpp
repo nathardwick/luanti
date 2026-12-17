@@ -2254,7 +2254,8 @@ int ObjectRef::l_get_chat_layout(lua_State *L)
 }
 
 // ShedCraft: set_key_actions(self, list)
-// list = {{name = "shed_undo", description = "Undo", default = "..."}, ...}
+// list = {{name = "shed_undo", description = "Undo", default = "...",
+//          in_windows = false, shares_keys_with = {"keymap_sneak"}}, ...}
 // Builtin sends core.registered_key_actions to each player who joins.
 int ObjectRef::l_set_key_actions(lua_State *L)
 {
@@ -2274,6 +2275,18 @@ int ObjectRef::l_set_key_actions(lua_State *L)
 			action.name = getstringfield_default(L, -1, "name", "");
 			action.description = getstringfield_default(L, -1, "description", action.name);
 			action.default_keys = getstringfield_default(L, -1, "default", "");
+			action.in_windows = getboolfield_default(L, -1, "in_windows", false);
+			lua_getfield(L, -1, "shares_keys_with");
+			if (lua_istable(L, -1)) {
+				size_t shares = lua_objlen(L, -1);
+				for (size_t j = 1; j <= shares; j++) {
+					lua_rawgeti(L, -1, j);
+					if (lua_isstring(L, -1))
+						action.shares_keys_with.emplace_back(lua_tostring(L, -1));
+					lua_pop(L, 1);
+				}
+			}
+			lua_pop(L, 1);
 			if (!action.name.empty())
 				actions.push_back(std::move(action));
 		}

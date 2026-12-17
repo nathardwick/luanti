@@ -35,6 +35,9 @@
 #define HUD_FLAG_MINIMAP_RADAR_VISIBLE (1 << 6)
 #define HUD_FLAG_BASIC_DEBUG           (1 << 7)
 #define HUD_FLAG_CHAT_VISIBLE          (1 << 8)
+// ShedCraft engine 2: items in the group short_tooltip show their whole
+// description in a window's tooltip, not only their short description
+#define HUD_FLAG_FULL_TOOLTIPS         (1 << 9)
 
 #define HUD_PARAM_HOTBAR_ITEMCOUNT 1
 #define HUD_PARAM_HOTBAR_IMAGE 2

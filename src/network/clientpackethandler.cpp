@@ -998,10 +998,32 @@ void Client::handleCommand_KeyActions(NetworkPacket *pkt)
 	// isn't saved, so the player's settings file only holds what they chose.
 	u16 count;
 	*pkt >> count;
-	std::vector<KeyAction> actions;
+	std::vector<KeyAction> received;
 	for (u16 i = 0; i < count; i++) {
 		KeyAction action;
 		*pkt >> action.name >> action.description >> action.default_keys;
+		received.push_back(std::move(action));
+	}
+	// After the list (added later in engine 2): whether each works in
+	// windows, and the Luanti keys it may share. A server that doesn't send
+	// them leaves them off.
+	try {
+		for (auto &action : received) {
+			u8 in_windows;
+			u16 shares;
+			*pkt >> in_windows >> shares;
+			action.in_windows = in_windows != 0;
+			for (u16 j = 0; j < shares; j++) {
+				std::string setting;
+				*pkt >> setting;
+				action.shares_keys_with.push_back(setting);
+			}
+		}
+	} catch (PacketError &e) {
+	}
+
+	std::vector<KeyAction> actions;
+	for (auto &action : received) {
 		if (!string_allowed(action.name, "abcdefghijklmnopqrstuvwxyz"
 				"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") || action.name.empty())
 			continue; // only names that make a plain setting name

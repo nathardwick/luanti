@@ -71,14 +71,17 @@ public:
 		return a;
 	}
 
-	// ShedCraft: the game's own actions, by name (from the server). Each
-	// one's keys are read from the setting keymap_game_<name>.
-	void setGameActions(const std::vector<std::string> &names);
+	// ShedCraft: the game's own actions, by name (from the server), and
+	// those of them that work while a window is open. Each one's keys are
+	// read from the setting keymap_game_<name>.
+	void setGameActions(const std::vector<std::string> &names,
+			const std::vector<std::string> &window_names);
 
 	// ShedCraft: every keyboard key and mouse button, and every one of the
 	// game's actions, that went down or up since the last call, for the
 	// game (engine 2). With focused false (a window or the chat is open),
-	// what was held counts as let go, and nothing new is kept.
+	// what was held counts as let go, and nothing new is kept, apart from
+	// the actions that work in windows (keyInWindow).
 	void takeGameKeyEvents(bool focused, std::vector<GameKeyEvent> &out);
 
 	void clearInput()
@@ -202,6 +205,16 @@ private:
 	std::set<KeyPress> comboKeys;
 	std::vector<GameKeyEvent> gameKeyEvents;
 
+	// ShedCraft: the actions that work while a window is open, and their
+	// own record of the keyboard keys held and the actions pressed there,
+	// kept apart from the game's so that leaving the window lets go of
+	// them alone.
+	void keyInWindow(const KeyPress &key, bool down);
+	void letGoOfWindowKeys();
+	std::set<std::string> windowActionNames;
+	std::set<KeyPress> windowKeysDown;
+	std::set<std::string> windowActionsDown;
+
 	// Intentionally not reset by clearInput/releaseAllKeys.
 	bool fullscreen_is_down = false;
 
@@ -264,7 +277,8 @@ public:
 	virtual void releaseAllKeys() {}
 
 	// ShedCraft: see MyEventReceiver
-	virtual void setGameActions(const std::vector<std::string> &names) {}
+	virtual void setGameActions(const std::vector<std::string> &names,
+			const std::vector<std::string> &window_names) {}
 	virtual void takeGameKeyEvents(bool focused,
 			std::vector<GameKeyEvent> &out) {}
 
@@ -345,9 +359,10 @@ public:
 		m_receiver->releaseAllKeys();
 	}
 
-	void setGameActions(const std::vector<std::string> &names)
+	void setGameActions(const std::vector<std::string> &names,
+			const std::vector<std::string> &window_names)
 	{
-		m_receiver->setGameActions(names);
+		m_receiver->setGameActions(names, window_names);
 	}
 
 	void takeGameKeyEvents(bool focused,

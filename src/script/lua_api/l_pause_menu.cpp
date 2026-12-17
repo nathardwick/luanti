@@ -30,13 +30,20 @@ int ModApiPauseMenu::l_get_key_actions(lua_State *L)
 	lua_createtable(L, actions.size(), 0);
 	int i = 1;
 	for (const auto &action : actions) {
-		lua_createtable(L, 0, 3);
+		lua_createtable(L, 0, 4);
 		lua_pushstring(L, action.name.c_str());
 		lua_setfield(L, -2, "name");
 		lua_pushstring(L, action.description.c_str());
 		lua_setfield(L, -2, "description");
 		lua_pushstring(L, action.default_keys.c_str());
 		lua_setfield(L, -2, "default");
+		lua_createtable(L, action.shares_keys_with.size(), 0);
+		int j = 1;
+		for (const auto &setting : action.shares_keys_with) {
+			lua_pushstring(L, setting.c_str());
+			lua_rawseti(L, -2, j++);
+		}
+		lua_setfield(L, -2, "shares_keys_with");
 		lua_rawseti(L, -2, i++);
 	}
 	return 1;

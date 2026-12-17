@@ -3691,6 +3691,15 @@ void Server::sendKeyActions(RemotePlayer *player, const std::vector<KeyAction> &
 		pkt << actions[i].name << actions[i].description
 			<< actions[i].default_keys;
 	}
+	// Added later in engine 2, after the list, so a client that doesn't
+	// know them stops reading before them: for each action, whether it
+	// works in windows, and the Luanti keys it may share.
+	for (size_t i = 0; i < actions.size() && i < U16_MAX; i++) {
+		pkt << (u8)(actions[i].in_windows ? 1 : 0);
+		pkt << (u16)std::min<size_t>(actions[i].shares_keys_with.size(), U16_MAX);
+		for (const auto &setting : actions[i].shares_keys_with)
+			pkt << setting;
+	}
 	Send(&pkt);
 }
 

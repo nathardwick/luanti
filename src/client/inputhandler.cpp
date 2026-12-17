@@ -13,6 +13,8 @@
 #include "hud_element.h"
 #include "log_internal.h"
 #include "client/renderingengine.h"
+#include <IGUIEnvironment.h>
+#include <IGUIElement.h>
 
 static const std::array input_settings = {
 	"keyboard_camera_speed",
@@ -147,9 +149,11 @@ bool MyEventReceiver::WasKeyDown(GameKeyType key)
 	return b;
 }
 
-void MyEventReceiver::setGameActions(const std::vector<std::string> &names)
+void MyEventReceiver::setGameActions(const std::vector<std::string> &names,
+		const std::vector<std::string> &window_names)
 {
 	gameActionNames = names;
+	windowActionNames = std::set<std::string>(window_names.begin(), window_names.end());
 	updateGameActions();
 }
 
@@ -248,17 +252,77 @@ bool MyEventReceiver::wheelForGame(f32 amount)
 	return taken;
 }
 
+/*
+	ShedCraft: a keyboard key going down or up while a window is open, for
+	the game's actions that work in windows (in_windows). Only those
+	actions' bindings count here, and no key is taken from the window: Shift
+	still moves a stack, and the game hears the action as well. Each change
+	is queued as an action event; takeGameKeyEvents passes those on.
+*/
+void MyEventReceiver::keyInWindow(const KeyPress &key, bool down)
+{
+	if (windowActionNames.empty())
+		return;
+	if (down == (windowKeysDown.count(key) > 0))
+		return; // a key repeating while held
+	if (down)
+		windowKeysDown.insert(key);
+	else
+		windowKeysDown.erase(key);
+
+	std::vector<std::pair<std::string, std::string>> bindings;
+	for (const auto &binding : gameActionBindings()) {
+		if (windowActionNames.count(binding.first) > 0)
+			bindings.push_back(binding);
+	}
+	std::set<std::string> held;
+	for (const auto &k : windowKeysDown)
+		held.insert(k.sym());
+	HeldKeyActions now = work_out_held_key_actions(bindings, held);
+
+	for (const auto &name : windowActionsDown) {
+		if (now.actions.count(name) == 0)
+			gameKeyEvents.push_back({KEY_EVENT_ACTION, name, false});
+	}
+	for (const auto &name : now.actions) {
+		if (windowActionsDown.count(name) == 0)
+			gameKeyEvents.push_back({KEY_EVENT_ACTION, name, true});
+	}
+	windowActionsDown = now.actions;
+}
+
+// ShedCraft: the window closed, or a text box took the keys: what was held
+// in it is let go.
+void MyEventReceiver::letGoOfWindowKeys()
+{
+	for (const auto &name : windowActionsDown)
+		gameKeyEvents.push_back({KEY_EVENT_ACTION, name, false});
+	windowActionsDown.clear();
+	windowKeysDown.clear();
+}
+
 void MyEventReceiver::takeGameKeyEvents(bool focused,
 		std::vector<GameKeyEvent> &out)
 {
 	if (focused) {
+		// Back in the game: an action held in a window is let go first.
+		// Its let go goes after anything the game was sent while the
+		// window was open, so the game hears them in order.
+		if (!windowActionsDown.empty() || !windowKeysDown.empty()) {
+			std::vector<GameKeyEvent> later = std::move(gameKeyEvents);
+			gameKeyEvents.clear();
+			letGoOfWindowKeys();
+			gameKeyEvents.insert(gameKeyEvents.end(), later.begin(), later.end());
+		}
 		out.insert(out.end(), gameKeyEvents.begin(), gameKeyEvents.end());
 	} else {
 		// A window or the chat is open: anything held is let go. Keys and
 		// actions let go meanwhile are passed on; the game ignores one let
-		// go that it never had pressed.
+		// go that it never had pressed. The actions that work in windows
+		// are passed on going down as well.
 		for (const auto &event : gameKeyEvents) {
-			if (!event.down)
+			if (!event.down || (event.kind == KEY_EVENT_ACTION &&
+					windowActionNames.count(event.name) > 0))
 				out.push_back(event);
 		}
 		for (const auto &key : gameKeysDown)
@@ -385,6 +449,20 @@ bool MyEventReceiver::OnEvent(const SEvent &event)
 		last_pointer_type = PointerType::Mouse;
 	else if (event.EventType == EET_TOUCH_INPUT_EVENT)
 		last_pointer_type = PointerType::Touch;
+
+	// ShedCraft: while a window is open, keyboard keys still press the
+	// game's actions that work in windows, unless the player is typing in a
+	// text box. The window gets the key as well.
+	if (isMenuActive()) {
+		if (KeyPressEvent kpevent(event); kpevent &&
+				kpevent.key.getType() == KeyPress::InputType::KEYBOARD) {
+			gui::IGUIElement *focus = RenderingEngine::get_raw_device()->getGUIEnvironment()->getFocus();
+			if (focus && focus->getType() == gui::EGUIET_EDIT_BOX)
+				letGoOfWindowKeys(); // typing: the keys are the text box's
+			else
+				keyInWindow(kpevent.key, kpevent.isPressed());
+		}
+	}
 
 	bool ret = g_menumgr.runPreprocessEvent(event);
 	if (isMenuActive()) {

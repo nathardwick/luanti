@@ -159,6 +159,8 @@ local function load()
 					requires = { keyboard_mouse = true },
 					context = "client",
 					comment = "",
+					-- Luanti's own keys it may share, with no warning
+					shares_keys_with = action.shares_keys_with,
 				}
 				table.insert(core.full_settingtypes, entry)
 				page.content[#page.content + 1] = entry.name

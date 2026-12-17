@@ -19,6 +19,10 @@ struct KeyAction
 	std::string description; // shown in Settings, Controls
 	std::string default_keys; // a key setting's value: alternatives joined
 	                          // with "|", a combo's keys with "+"
+	bool in_windows = false;  // its keyboard keys reach the game while a
+	                          // window is open (not while typing)
+	std::vector<std::string> shares_keys_with; // Luanti's own key settings
+	                          // it may share a key with, without a warning
 };
 
 /*

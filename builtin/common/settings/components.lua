@@ -478,6 +478,24 @@ local function get_key_setting(name)
 	return core.settings:get(name):split("|")
 end
 
+-- ShedCraft: a game's action can say which of Luanti's own keys it may share
+-- a key with (shares_keys_with, from core.register_key_action), such as an
+-- action held to show something on Sneak's Shift. Neither is warned about
+-- the other; every other clash still is.
+local function shares_on_purpose(s1, s2)
+	for _, name in ipairs(s1.shares_keys_with or {}) do
+		if name == s2.name then
+			return true
+		end
+	end
+	for _, name in ipairs(s2.shares_keys_with or {}) do
+		if name == s1.name then
+			return true
+		end
+	end
+	return false
+end
+
 -- Setting names where an empty field shall be shown to assign new keybindings.
 local key_add_empty = {}
 
@@ -499,6 +517,7 @@ function make.key(setting)
 
 		for _, o in ipairs(core.full_settingtypes) do
 			if o.type == "key" and o.name ~= setting.name and
+					not shares_on_purpose(setting, o) and
 					has_keybinding_conflict(get_key_setting(o.name), value) then
 
 				local is_current_close_world = setting.name == "keymap_close_world"

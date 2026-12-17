@@ -7,6 +7,11 @@
 #include "drawItemStack.h"
 #include "client/client.h"
 #include "client/renderingengine.h"
+#include "client/clientenvironment.h"
+#include "client/localplayer.h"
+#include "hud_element.h"
+#include "itemdef.h"
+#include "itemgroup.h"
 #include <IVideoDriver.h>
 
 GUIInventoryList::GUIInventoryList(gui::IGUIEnvironment *env,
@@ -191,7 +196,16 @@ void GUIInventoryList::draw()
 		}
 
 		if (show_tooltip) {
-			std::string tooltip = item.getDescription(client->idef());
+			// ShedCraft: an item in the group short_tooltip shows its
+			// short description (its first line, unless it says otherwise),
+			// unless the game has set the HUD flag full_tooltips.
+			LocalPlayer *player = client->getEnv().getLocalPlayer();
+			bool short_tooltip =
+					itemgroup_get(item.getDefinition(client->idef()).groups, "short_tooltip") > 0 &&
+					!(player && (player->hud_flags & HUD_FLAG_FULL_TOOLTIPS));
+			std::string tooltip = short_tooltip ?
+					item.getShortDescription(client->idef()) :
+					item.getDescription(client->idef());
 			if (m_fs_menu->doTooltipAppendItemname())
 				tooltip += "\n[" + item.name + "]";
 			m_fs_menu->addHoveredItemTooltip(tooltip);

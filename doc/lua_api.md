@@ -2559,6 +2559,10 @@ to games.
 
 * `not_in_creative_inventory`: (*) Special group for inventory mods to indicate
   that the item should be hidden in item lists.
+* `short_tooltip`: ShedCraft engine 2 only. The item's tooltip in a window
+  shows only its short description (`short_description`, or the
+  description's first line), unless the player's HUD flag `full_tooltips`
+  is set (`hud_set_flags`).
 
 
 ### Node-only groups
@@ -6783,6 +6787,16 @@ Call these functions only at load time!
         * `on_press = function(player)`: when all of the action's keys are
           held.
         * `on_release = function(player)`: when they no longer are.
+        * `in_windows = true`: the action also works while a window is
+          open (the inventory or any formspec), by keyboard keys only, and
+          not while the player is typing in a text box. The window gets the
+          key as well, so Shift still moves a stack. The action is let go
+          when the window closes or a text box takes the keys. Default
+          `false`: a window or the chat being open lets go of everything.
+        * `shares_keys_with = {"sneak", ...}`: Luanti's own controls, by
+          their setting names without `keymap_`, that this action may share
+          a key with on purpose. Settings doesn't show "Conflicts with" for
+          those two either way; every other clash is still shown.
     * While a combo of two or more keys presses its action, its keys don't
       also do their jobs in Luanti's own controls: Ctrl+Z doesn't press
       Zoom. Each key works as normal again once it's let go. An action on
@@ -9558,6 +9572,13 @@ You **must not** mix names and track numbers to refer to the same animation.
           Does not affect players with the `debug` privilege.
         * `chat`: Modifies the client's permission to view chat on the HUD.
           The client may locally elect to not view chat. Does not affect the console.
+        * `full_tooltips`: an item in the group `short_tooltip` shows its
+          whole description in a window's tooltip (an inventory list).
+          Default `false`: such an item shows only its short description
+          (`short_description`, or the description's first line). Other
+          items always show their whole description. ShedCraft engine 2
+          only: Luanti's own client ignores both, and `hud_get_flags()`
+          only has `full_tooltips` on engine 2.
     * If a flag equals `nil`, the flag is not modified
 * `hud_get_flags()`: returns a table of player HUD flags with boolean values.
     * See `hud_set_flags` for a list of flags that can be toggled.
@@ -10839,6 +10860,9 @@ Used by `core.register_node`, `core.register_craftitem`, and
 
     on_drop = function(itemstack, dropper, pos),
     -- Called when the player drops this item from an inventory.
+    -- ShedCraft engine 2: the drop key drops one item and Sneak with the
+    -- drop key the whole stack (Luanti's own is the other way round).
+    -- Dragging a stack out of a window drops what is dragged, as before.
     -- Must return the left-over itemstack. Returning `nil` is equivalent to
     -- the original itemstack (= inventory not modified).
     -- WARNING: Only the count of the returned itemstack is significant. It is not
