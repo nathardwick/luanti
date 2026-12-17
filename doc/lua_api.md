@@ -6788,10 +6788,11 @@ Call these functions only at load time!
           held.
         * `on_release = function(player)`: when they no longer are.
         * `in_windows = true`: the action also works while a window is
-          open (the inventory or any formspec), by keyboard keys only, and
-          not while the player is typing in a text box. The window gets the
-          key as well, so Shift still moves a stack. The action is let go
-          when the window closes or a text box takes the keys. Default
+          open (the inventory or any formspec), by keyboard keys only.
+          While a text box has focus, keys that type are the text box's
+          alone; Shift, Ctrl, Alt and Super by themselves still count. The
+          window gets the key as well, so Shift still moves a stack. The
+          action is let go when the window closes. Default
           `false`: a window or the chat being open lets go of everything.
         * `shares_keys_with = {"sneak", ...}`: Luanti's own controls, by
           their setting names without `keymap_`, that this action may share

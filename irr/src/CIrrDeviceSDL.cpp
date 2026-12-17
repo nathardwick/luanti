@@ -957,8 +957,16 @@ bool CIrrDeviceSDL::run()
 				os::Printer::log("keycode not mapped", core::stringc(keysym), ELL_DEBUG);
 
 			// Make sure to only input special characters if something is in focus,
-			// as SDL_EVENT_TEXT_INPUT handles normal unicode already
-			if (SDL_TextInputActive(Window) && !keyIsKnownSpecial(key) && (keymod & SDL_KMOD_CTRL) == 0)
+			// as SDL_EVENT_TEXT_INPUT handles normal unicode already.
+			// ShedCraft: Shift, Ctrl, Alt and Super still go through. They type
+			// nothing (a text box ignores a key with no character), and a game's
+			// action can be held on one while a text box has focus.
+			bool modifier = key == KEY_SHIFT || key == KEY_LSHIFT || key == KEY_RSHIFT ||
+					key == KEY_CONTROL || key == KEY_LCONTROL || key == KEY_RCONTROL ||
+					key == KEY_MENU || key == KEY_LMENU || key == KEY_RMENU ||
+					key == KEY_LWIN || key == KEY_RWIN;
+			if (SDL_TextInputActive(Window) && !keyIsKnownSpecial(key) && !modifier &&
+					(keymod & SDL_KMOD_CTRL) == 0)
 				break;
 
 			irrevent.EventType = EET_KEY_INPUT_EVENT;

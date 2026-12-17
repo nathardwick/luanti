@@ -252,6 +252,18 @@ bool MyEventReceiver::wheelForGame(f32 amount)
 	return taken;
 }
 
+// ShedCraft: Ctrl, Shift, Alt or Super (left or right): keys that type
+// nothing by themselves. SDL scancodes 224 to 231.
+static bool isModifierKey(const KeyPress &key)
+{
+	const std::string sym = key.sym();
+	for (int code = 224; code <= 231; code++) {
+		if (sym == "SYSTEM_SCANCODE_" + std::to_string(code))
+			return true;
+	}
+	return false;
+}
+
 /*
 	ShedCraft: a keyboard key going down or up while a window is open, for
 	the game's actions that work in windows (in_windows). Only those
@@ -291,8 +303,7 @@ void MyEventReceiver::keyInWindow(const KeyPress &key, bool down)
 	windowActionsDown = now.actions;
 }
 
-// ShedCraft: the window closed, or a text box took the keys: what was held
-// in it is let go.
+// ShedCraft: the window closed: what was held in it is let go.
 void MyEventReceiver::letGoOfWindowKeys()
 {
 	for (const auto &name : windowActionsDown)
@@ -451,15 +462,17 @@ bool MyEventReceiver::OnEvent(const SEvent &event)
 		last_pointer_type = PointerType::Touch;
 
 	// ShedCraft: while a window is open, keyboard keys still press the
-	// game's actions that work in windows, unless the player is typing in a
-	// text box. The window gets the key as well.
+	// game's actions that work in windows. While a text box has focus, a
+	// key that types is the text box's alone; Shift, Ctrl, Alt and Super
+	// type nothing by themselves, so they still count. The window gets the
+	// key as well.
 	if (isMenuActive()) {
 		if (KeyPressEvent kpevent(event); kpevent &&
 				kpevent.key.getType() == KeyPress::InputType::KEYBOARD) {
 			gui::IGUIElement *focus = RenderingEngine::get_raw_device()->getGUIEnvironment()->getFocus();
-			if (focus && focus->getType() == gui::EGUIET_EDIT_BOX)
-				letGoOfWindowKeys(); // typing: the keys are the text box's
-			else
+			bool typing = focus && focus->getType() == gui::EGUIET_EDIT_BOX &&
+					!isModifierKey(kpevent.key);
+			if (!typing)
 				keyInWindow(kpevent.key, kpevent.isPressed());
 		}
 	}

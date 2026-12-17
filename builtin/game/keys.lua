@@ -10,8 +10,8 @@ The player's client tells the server about every keyboard key and mouse button
 that goes down or up while the game has focus (no window or chat open), and
 about each of the game's own actions whose key or combo is held, or no longer
 is. An action registered with in_windows = true is also pressed and let go
-while a window is open, by keyboard keys only, and not while the player is
-typing in a text box. The engine calls core.on_key_event below for each.
+while a window is open, by keyboard keys only; while a text box has focus,
+only by Shift, Ctrl, Alt and Super, which type nothing by themselves. The engine calls core.on_key_event below for each.
 
 	core.register_key_action(name, def)  an action shown in Settings, Controls
 	core.register_on_key(function(player, key, down))
