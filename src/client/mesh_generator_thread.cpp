@@ -11,6 +11,10 @@
 #include "map.h"
 #include "util/directiontables.h"
 #include "porting.h"
+#include "nodemetadata.h"
+#include "client/texturesource.h"
+#include "client/shader.h"
+#include "util/string.h"
 
 /*
 	QueuedMeshUpdate
@@ -43,6 +47,69 @@ void QueuedMeshUpdate::retrieveBlocks(Map *map, u16 cell_size)
 			}
 		}
 		i++;
+	}
+}
+
+/*
+	ShedCraft spike (job 483): coverings.
+
+	A block's metadata key "covering" holds one line: a face and a picture,
+	for example "north claude_shed_test_wallpaper.png". Faces are north (+Z),
+	south (-Z), east (+X), west (-X), up and down. The final format is job 484's.
+*/
+static const char *COVERING_KEY = "covering";
+
+// Face name to index in content_mapblock.cpp's tile_dirs, or -1.
+static int covering_face_index(const std::string &name)
+{
+	if (name == "up")    return 0;
+	if (name == "down")  return 1;
+	if (name == "east")  return 2;
+	if (name == "west")  return 3;
+	if (name == "north") return 4;
+	if (name == "south") return 5;
+	return -1;
+}
+
+void QueuedMeshUpdate::collectCoverings(Client *client, u16 cell_size)
+{
+	coverings.clear();
+	const v3s16 p_max = p + v3s16(cell_size - 1);
+	ITextureSource *tsrc = client->getTextureSource();
+	IShaderSource *shdsrc = client->getShaderSource();
+	for (MapBlock *block : map_blocks) {
+		if (!block)
+			continue;
+		// Only blocks inside this mesh cell, not the margin around it.
+		const v3s16 bp = block->getPos();
+		if (bp.X < p.X || bp.Y < p.Y || bp.Z < p.Z ||
+				bp.X > p_max.X || bp.Y > p_max.Y || bp.Z > p_max.Z)
+			continue;
+		for (const auto &it : block->m_node_metadata) {
+			const std::string &line = it.second->getString(COVERING_KEY);
+			if (line.empty())
+				continue;
+			size_t space = line.find(' ');
+			if (space == std::string::npos)
+				continue;
+			int face = covering_face_index(line.substr(0, space));
+			std::string picture = trim(line.substr(space + 1));
+			if (face < 0 || picture.empty())
+				continue;
+
+			CoveringFace c;
+			c.pos = block->getPosRelative() + it.first;
+			c.face = face;
+			c.texture = tsrc->getTextureForMesh(picture, &c.texture_id);
+			if (!c.texture)
+				continue;
+			ShaderFeatures features;
+			features.array_texture = c.texture->getType() == video::ETT_2D_ARRAY;
+			// Clip alpha, like a decal, so marks with see-through parts work.
+			c.shader_id = shdsrc->getShader("nodes_shader",
+					TILE_MATERIAL_BASIC, NDT_NORMAL, features);
+			coverings.push_back(c);
+		}
 	}
 }
 
@@ -93,6 +160,7 @@ MeshUpdateQueue::MeshUpdateQueue(Client *client):
 	m_cache_smooth_lighting = g_settings->getBool("smooth_lighting");
 	m_cache_enable_water_reflections = g_settings->getBool("enable_water_reflections");
 	m_cache_enable_waving_water = g_settings->getBool("enable_waving_water");
+	m_cache_covering_gap = g_settings->getFloat("covering_gap", 0.0f, 0.5f);
 }
 
 MeshUpdateQueue::~MeshUpdateQueue()
@@ -133,6 +201,7 @@ bool MeshUpdateQueue::addBlock(Map *map, v3s16 p, bool ack_block_to_server,
 			q->crack_pos = m_client->getCrackPos();
 			q->urgent |= urgent;
 			q->retrieveBlocks(map, mesh_grid.cell_size);
+			q->collectCoverings(m_client, mesh_grid.cell_size);
 			return true;
 		}
 	}
@@ -148,6 +217,7 @@ bool MeshUpdateQueue::addBlock(Map *map, v3s16 p, bool ack_block_to_server,
 	q->crack_pos = m_client->getCrackPos();
 	q->urgent = urgent;
 	q->retrieveBlocks(map, mesh_grid.cell_size);
+	q->collectCoverings(m_client, mesh_grid.cell_size);
 
 	/*
 		Air blocks won't suddenly become visible due to a neighbor update, so
@@ -198,6 +268,7 @@ void MeshUpdateQueue::reAddBlock(MeshUpdateResult &r)
 	q->crack_pos = m_client->getCrackPos();
 	q->urgent = r.urgent;
 	q->map_blocks = std::move(r.map_blocks);
+	q->collectCoverings(m_client, mesh_grid.cell_size);
 
 	m_queue.push_back(q.release());
 }
@@ -286,6 +357,10 @@ void MeshUpdateQueue::fillDataFromMapBlocks(QueuedMeshUpdate *q)
 	data->m_smooth_lighting = m_cache_smooth_lighting;
 	data->m_enable_water_reflections = m_cache_enable_water_reflections;
 	data->m_enable_waving_water = m_cache_enable_waving_water;
+	// ShedCraft spike (job 483): this update is out of the queue now, so
+	// nothing else touches its coverings.
+	data->m_coverings = std::move(q->coverings);
+	data->m_covering_gap = m_cache_covering_gap;
 }
 
 /*

@@ -31,9 +31,29 @@ struct LightPair;
 
 struct MinimapMapblock;
 
+/*
+	ShedCraft spike (job 483): one covering, a picture drawn just off one
+	face of a block, read from the block's "covering" metadata. The texture
+	and shader are looked up on the main thread when the mesh update is
+	queued, so the mesh worker threads never touch metadata or textures.
+*/
+struct CoveringFace
+{
+	v3s16 pos; // absolute node position
+	u8 face; // index into tile_dirs: 0 up, 1 down, 2 +X, 3 -X, 4 +Z, 5 -Z
+	video::ITexture *texture = nullptr;
+	u32 texture_id = 0;
+	u32 shader_id = 0;
+};
+
 struct MeshMakeData
 {
 	VoxelManipulator m_vmanip;
+
+	// ShedCraft spike (job 483): coverings in this mesh, and how far off its
+	// face each one is drawn, in nodes (setting covering_gap).
+	std::vector<CoveringFace> m_coverings;
+	f32 m_covering_gap = 0.001f;
 
 	// base pos of meshgen area, in blocks
 	v3s16 m_blockpos = v3s16(-1337,-1337,-1337);

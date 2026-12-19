@@ -280,8 +280,12 @@ void Client::handleCommand_NodemetaChanged(NetworkPacket *pkt)
 		v3s16 pos = i->first;
 
 		if (map.isValidPosition(pos) &&
-				map.setNodeMetadata(pos, i->second))
+				map.setNodeMetadata(pos, i->second)) {
+			// ShedCraft spike (job 483): metadata can hold a covering, which
+			// is drawn with the block, so draw the block again.
+			addUpdateMeshTaskForNode(pos);
 			continue; // Prevent from deleting metadata
+		}
 
 		// Meta couldn't be set, unused metadata
 		delete i->second;

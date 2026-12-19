@@ -717,6 +717,10 @@ enable_waving_plants (Waving plants) bool false
 #    Set to true to enable waving liquids (like water).
 enable_waving_water (Waving liquids) bool false
 
+#    ShedCraft spike (job 483): how far a covering is drawn off its face, in nodes.
+#    Needs a restart.
+covering_gap (Covering gap) float 0.001 0.0 0.5
+
 #    The maximum height of the surface of waving liquids.
 #    4.0 = Wave height is two nodes.
 #    0.0 = Wave doesn't move at all.

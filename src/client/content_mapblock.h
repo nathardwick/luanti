@@ -172,4 +172,5 @@ private:
 // common
 	void errorUnknownDrawtype();
 	void drawNode();
+	void drawCoverings(); // ShedCraft spike (job 483)
 };

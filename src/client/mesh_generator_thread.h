@@ -12,6 +12,7 @@
 #include "util/thread.h"
 #include <vector>
 #include <memory>
+#include "client/mapblock_mesh.h"
 
 class Map;
 class MapBlock;
@@ -30,6 +31,8 @@ struct QueuedMeshUpdate
 	std::vector<MapBlock*> map_blocks;
 	u16 epoch = U16_MAX;
 	bool urgent = false;
+	// ShedCraft spike (job 483): filled on the main thread by collectCoverings
+	std::vector<CoveringFace> coverings;
 
 	QueuedMeshUpdate() = default;
 	~QueuedMeshUpdate();
@@ -53,6 +56,11 @@ struct QueuedMeshUpdate
 	 * @return (true = all air)
 	 */
 	bool checkSkip(u16 cell_size);
+	/**
+	 * ShedCraft spike (job 483): read the "covering" metadata of the blocks
+	 * in this mesh cell and look up each picture. Main thread only.
+	 */
+	void collectCoverings(Client *client, u16 cell_size);
 };
 
 /*
@@ -115,6 +123,7 @@ private:
 	bool m_cache_smooth_lighting;
 	bool m_cache_enable_water_reflections;
 	bool m_cache_enable_waving_water;
+	f32 m_cache_covering_gap; // ShedCraft spike (job 483)
 
 	void fillDataFromMapBlocks(QueuedMeshUpdate *q);
 };

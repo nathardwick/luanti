@@ -19,6 +19,9 @@
 #include "noise.h"
 #include <SMesh.h>
 #include <IMeshBuffer.h>
+#include <atomic>
+#include "porting.h"
+#include "log.h"
 
 // Distance of light extrapolation (for oversized nodes)
 // After this distance, it gives up and considers light level constant
@@ -2039,6 +2042,9 @@ void MapblockMeshGenerator::generate()
 	assert(data->m_vmanip.m_area.contains(blockpos_nodes - 3));
 	assert(data->m_vmanip.m_area.contains(blockpos_nodes + v3s16(data->m_side_length + 2)));
 
+	// ShedCraft spike (job 483): time the whole build and the covering pass.
+	const u64 t_start = porting::getTimeUs();
+
 	for (cur_node.p.Z = 0; cur_node.p.Z < data->m_side_length; cur_node.p.Z++)
 	for (cur_node.p.Y = 0; cur_node.p.Y < data->m_side_length; cur_node.p.Y++)
 	for (cur_node.p.X = 0; cur_node.p.X < data->m_side_length; cur_node.p.X++) {
@@ -2048,5 +2054,86 @@ void MapblockMeshGenerator::generate()
 			continue;
 		cur_node.f = &nodedef->get(cur_node.n);
 		drawNode();
+	}
+
+	const u64 t_nodes = porting::getTimeUs();
+	drawCoverings();
+	const u64 t_end = porting::getTimeUs();
+
+	// Totals over every mesh built, written to the log every 500 meshes.
+	static std::atomic<u64> meshes{0}, faces{0}, us_total{0}, us_coverings{0};
+	faces += data->m_coverings.size();
+	us_total += t_end - t_start;
+	us_coverings += t_end - t_nodes;
+	const u64 count = ++meshes;
+	if (count % 500 == 0) {
+		actionstream << "Coverings spike: " << count << " meshes, "
+			<< faces.load() << " covering faces, "
+			<< us_total.load() << " us building meshes, "
+			<< us_coverings.load() << " us of it drawing coverings" << std::endl;
+	}
+}
+
+/*
+	ShedCraft spike (job 483): draw each covering as one flat picture just off
+	its face. Skipped where the face is hidden by an opaque neighbour, the same
+	rule a solid node's face uses, and lit with that face's own light.
+*/
+void MapblockMeshGenerator::drawCoverings()
+{
+	if (data->m_coverings.empty())
+		return;
+
+	// For each face (tile_dirs order): the picture's right and up directions,
+	// as seen by someone looking at that face from outside.
+	static const v3f covering_right[6] = {
+		v3f(1, 0, 0), v3f(1, 0, 0),  // up, down
+		v3f(0, 0, 1), v3f(0, 0, -1), // +X (east), -X (west)
+		v3f(-1, 0, 0), v3f(1, 0, 0), // +Z (north), -Z (south)
+	};
+	static const v3f covering_up[6] = {
+		v3f(0, 0, 1), v3f(0, 0, -1),
+		v3f(0, 1, 0), v3f(0, 1, 0),
+		v3f(0, 1, 0), v3f(0, 1, 0),
+	};
+	// Wound so the front faces outwards: backface culling stays on, like a
+	// solid node's faces, so a covering is never seen from behind.
+	static const u16 indices[6] = {2, 1, 0, 0, 3, 2};
+
+	const f32 half = 0.5f * BS;
+	const f32 out = (0.5f + data->m_covering_gap) * BS;
+
+	for (const CoveringFace &c : data->m_coverings) {
+		const v3s16 &dir = tile_dirs[c.face];
+		const MapNode n = data->m_vmanip.getNodeNoExNoEmerge(c.pos);
+		const MapNode neighbor = data->m_vmanip.getNodeNoExNoEmerge(c.pos + dir);
+		if (n.getContent() == CONTENT_IGNORE || neighbor.getContent() == CONTENT_IGNORE)
+			continue;
+		if (NDT_solidness[nodedef->get(neighbor).drawtype] == 2)
+			continue; // hidden behind an opaque node
+
+		video::SColor color = encode_light(getFaceLight(n, neighbor, nodedef), 0);
+		const v3f normal(dir.X, dir.Y, dir.Z);
+		applyFacesShading(color, normal);
+
+		const v3f centre = intToFloat(c.pos - blockpos_nodes, BS) + normal * out;
+		const v3f r = covering_right[c.face] * half;
+		const v3f u = covering_up[c.face] * half;
+		video::S3DVertex vertices[4] = {
+			video::S3DVertex(centre - r - u, normal, color, v2f(0, 1)),
+			video::S3DVertex(centre + r - u, normal, color, v2f(1, 1)),
+			video::S3DVertex(centre + r + u, normal, color, v2f(1, 0)),
+			video::S3DVertex(centre - r + u, normal, color, v2f(0, 0)),
+		};
+
+		TileSpec tile;
+		TileLayer &layer = tile.layers[0];
+		layer.texture = c.texture;
+		layer.texture_id = c.texture_id;
+		layer.shader_id = c.shader_id;
+		layer.material_type = TILE_MATERIAL_BASIC;
+		layer.scale = 1;
+		layer.color = video::SColor(0xFFFFFFFF);
+		collector->append(tile, vertices, 4, indices, 6);
 	}
 }

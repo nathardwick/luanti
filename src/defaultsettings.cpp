@@ -326,6 +326,7 @@ void set_default_settings()
 	settings->setDefault("anisotropic_filter", "true"); // ShedCraft: on, so detailed textures don't shimmer
 	settings->setDefault("tone_mapping", "false");
 	settings->setDefault("enable_waving_water", "false");
+	settings->setDefault("covering_gap", "0.001"); // ShedCraft spike (job 483)
 	settings->setDefault("water_wave_height", "1.0");
 	settings->setDefault("water_wave_length", "20.0");
 	settings->setDefault("water_wave_speed", "5.0");
