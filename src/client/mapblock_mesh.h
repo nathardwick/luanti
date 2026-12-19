@@ -53,7 +53,7 @@ struct MeshMakeData
 	// ShedCraft spike (job 483): coverings in this mesh, and how far off its
 	// face each one is drawn, in nodes (setting covering_gap).
 	std::vector<CoveringFace> m_coverings;
-	f32 m_covering_gap = 0.001f;
+	f32 m_covering_gap = 0.0125f;
 
 	// base pos of meshgen area, in blocks
 	v3s16 m_blockpos = v3s16(-1337,-1337,-1337);
