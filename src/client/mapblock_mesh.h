@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "client/coverings.h" // ShedCraft (job 484)
+
 #include "irrlichttypes.h"
 #include "irr_ptr.h"
 #include "IMesh.h"
@@ -53,6 +55,16 @@ struct MeshMakeData
 	bool m_enable_waving_water = false;
 
 	const NodeDefManager *m_nodedef;
+
+	// ShedCraft (job 484): the coverings in this mesh (one list per map
+	// block that has any), the texture source to find their pictures by id
+	// (thread safe).
+	std::vector<CoveringListPtr> m_coverings;
+	ITextureSource *m_tsrc = nullptr;
+	// How far a flat picture (a covering, a signlike node) is drawn off the
+	// face behind it, in nodes (setting picture_gap). Items in the hand and
+	// node entities keep Luanti's own 1/16.
+	f32 m_picture_gap = 1.0f / 16;
 
 	MeshMakeData(const NodeDefManager *ndef, u16 side_lingth, MeshGrid mesh_grid);
 

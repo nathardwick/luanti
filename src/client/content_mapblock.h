@@ -10,6 +10,8 @@
 struct MeshMakeData;
 struct MeshCollector;
 
+struct CoveringFace; // ShedCraft (job 484), client/coverings.h
+
 struct LightPair {
 	u8 lightDay;
 	u8 lightNight;
@@ -172,4 +174,8 @@ private:
 // common
 	void errorUnknownDrawtype();
 	void drawNode();
+
+// ShedCraft (job 484): coverings, pictures drawn just off a node's face
+	void drawCoverings();
+	void drawCovering(const CoveringFace &c);
 };

@@ -28,8 +28,6 @@
 #include <string>
 #include <vector>
 
-namespace video { class ITexture; }
-
 // The node metadata key that holds the covering lines.
 extern const char *const COVERINGS_META_KEY;
 
@@ -75,9 +73,9 @@ struct CoveringFace
 	v3s16 pos; // absolute node position
 	CoveringLine line;
 	u8 layer = 0; // its place in the stack on this face, 0 nearest the face
-	// Looked up on the main thread. Null when the line uses the face's own
-	// picture, which the mesh thread takes from the node.
-	video::ITexture *texture = nullptr;
+	// Looked up on the main thread. The mesh thread gets the texture from
+	// its id, because Luanti can swap a texture when its picture arrives
+	// later. 0 when the line uses the face's own picture.
 	u32 texture_id = 0;
 	u32 shader_id = 0;
 };

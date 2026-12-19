@@ -14,6 +14,8 @@
 #include "client/tile.h"
 #include "mesh.h"
 #include "client/meshgen/collector.h"
+#include "client/coverings.h"
+#include "client/texturesource.h"
 #include "client/renderingengine.h"
 #include "client.h"
 #include "noise.h"
@@ -1332,7 +1334,9 @@ void MapblockMeshGenerator::drawSignlikeNode()
 	u8 wall = cur_node.n.getWallMounted(nodedef);
 	TileSpec tile;
 	useTile(&tile, 0, 0, MATERIAL_FLAG_BACKFACE_CULLING);
-	static const float offset = BS / 16;
+	// ShedCraft (job 484): how far off the wall, from the setting
+	// picture_gap (Luanti's own is a fixed BS / 16).
+	const float offset = data->m_picture_gap * BS;
 	float size = BS / 2 * cur_node.f->visual_scale;
 	// Wall at X+ of node
 	v3f vertices[4] = {
@@ -2049,4 +2053,160 @@ void MapblockMeshGenerator::generate()
 		cur_node.f = &nodedef->get(cur_node.n);
 		drawNode();
 	}
+
+	drawCoverings(); // ShedCraft (job 484)
+}
+
+/*
+	ShedCraft (job 484): coverings (see client/coverings.h).
+
+	Each covering is one flat picture just off its node's face, drawn after
+	every node. Like the face itself, it isn't drawn where an opaque node
+	hides the face, it's lit like the face (smooth lighting included), and
+	it's seen from the front only.
+*/
+
+// For each face, in tile_dirs order: the picture's right and up directions
+// as seen from outside. These match a node's own face (setupCuboidVertices),
+// so a covering lies the same way as the node's own picture.
+static constexpr v3s16 covering_right[6] = {
+	v3s16( 1, 0,  0), v3s16(1, 0, 0), // up, down
+	v3s16( 0, 0,  1), v3s16(0, 0, -1), // east (+X), west (-X)
+	v3s16(-1, 0,  0), v3s16(1, 0, 0), // north (+Z), south (-Z)
+};
+static constexpr v3s16 covering_up[6] = {
+	v3s16(0, 0, 1), v3s16(0, 0, -1),
+	v3s16(0, 1, 0), v3s16(0, 1,  0),
+	v3s16(0, 1, 0), v3s16(0, 1,  0),
+};
+
+void MapblockMeshGenerator::drawCoverings()
+{
+	for (const CoveringListPtr &list : data->m_coverings)
+		for (const CoveringFace &c : *list)
+			drawCovering(c);
+}
+
+void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
+{
+	const CoveringLine &line = c.line;
+	const v3s16 &dir = tile_dirs[line.face];
+	const MapNode n = data->m_vmanip.getNodeNoExNoEmerge(c.pos);
+	const MapNode neighbor = data->m_vmanip.getNodeNoExNoEmerge(c.pos + dir);
+	if (n.getContent() == CONTENT_IGNORE || neighbor.getContent() == CONTENT_IGNORE)
+		return;
+	if (NDT_solidness[nodedef->get(neighbor).drawtype] == 2)
+		return; // hidden behind an opaque node, like the face itself
+
+	// The picture: a texture of its own, or the face's own picture.
+	TileSpec tile;
+	const bool own_picture = line.picture.empty();
+	if (own_picture) {
+		cur_node.p = c.pos - blockpos_nodes;
+		cur_node.n = n;
+		cur_node.f = &nodedef->get(n);
+		getTile(dir, &tile);
+	} else {
+		TileLayer &layer = tile.layers[0];
+		layer.texture = data->m_tsrc->getTexture(c.texture_id);
+		if (!layer.texture)
+			return; // its picture hasn't arrived (yet)
+		layer.texture_id = c.texture_id;
+		layer.shader_id = c.shader_id;
+		layer.material_type = TILE_MATERIAL_BASIC;
+		layer.color = video::SColor(0xFFFFFFFF);
+	}
+	for (TileLayer &layer : tile.layers) {
+		if (layer.empty())
+			continue;
+		layer.material_flags |= MATERIAL_FLAG_BACKFACE_CULLING;
+		// paint= is multiplied, so the picture's detail shows through.
+		layer.color.setRed(layer.color.getRed() * line.paint.getRed() / 255);
+		layer.color.setGreen(layer.color.getGreen() * line.paint.getGreen() / 255);
+		layer.color.setBlue(layer.color.getBlue() * line.paint.getBlue() / 255);
+	}
+
+	// Which part of the picture: the whole of it, or one tile (tile=), or
+	// the tile for this node's place in a pattern (world=).
+	const v3s16 &right = covering_right[line.face];
+	const v3s16 &up = covering_up[line.face];
+	int tile_x = line.tile_x, tile_y = line.tile_y;
+	if (line.world) {
+		auto wrap = [] (int v, int size) { return ((v % size) + size) % size; };
+		tile_x = wrap(c.pos.dotProduct(right), line.tiles_w);
+		// Tiles are counted from the top, positions from the bottom.
+		tile_y = line.tiles_h - 1 - wrap(c.pos.dotProduct(up), line.tiles_h);
+	}
+	const f32 u0 = (f32)tile_x / line.tiles_w, u1 = (f32)(tile_x + 1) / line.tiles_w;
+	const f32 v0 = (f32)tile_y / line.tiles_h, v1 = (f32)(tile_y + 1) / line.tiles_h;
+
+	// The corners, in sixteenths across (s) and up (t) the face: bottom
+	// left, bottom right, top right, top left (part= picks a smaller area).
+	const f32 s_at[4] = {line.part[0] / 16.0f, line.part[2] / 16.0f,
+			line.part[2] / 16.0f, line.part[0] / 16.0f};
+	const f32 t_at[4] = {line.part[1] / 16.0f, line.part[1] / 16.0f,
+			line.part[3] / 16.0f, line.part[3] / 16.0f};
+
+	// Light: the face's own, flat or smooth. Smooth light is worked out at the
+	// face's four corners the way drawSolidNode does, then blended across.
+	const v3f normal(dir.X, dir.Y, dir.Z);
+	LightPair corner_light[4]; // at s,t = 0,0  1,0  1,1  0,1
+	if (data->m_smooth_lighting) {
+		const v3s16 p2 = c.pos + dir;
+		const int sign_s[4] = {-1, 1, 1, -1}, sign_t[4] = {-1, -1, 1, 1};
+		for (int k = 0; k < 4; k++) {
+			const v3s16 corner = right * sign_s[k] + up * sign_t[k] + dir;
+			corner_light[k] = getSmoothLightCorner(p2, corner - dir * 2, data);
+		}
+	} else {
+		const LightPair flat = getFaceLight(n, neighbor, nodedef);
+		for (LightPair &l : corner_light)
+			l = flat;
+	}
+	auto light_at = [&] (f32 s, f32 t) {
+		auto mix = [&] (u8 a, u8 b, u8 c2, u8 d) {
+			return (a * (1 - s) + b * s) * (1 - t) + (d * (1 - s) + c2 * s) * t;
+		};
+		const LightPair *l = corner_light;
+		return LightPair(
+			mix(l[0].lightDay, l[1].lightDay, l[2].lightDay, l[3].lightDay),
+			mix(l[0].lightNight, l[1].lightNight, l[2].lightNight, l[3].lightNight));
+	};
+
+	// Each line on a face stands one picture_gap further off it than the
+	// line below it, so they stack in order without flickering.
+	const f32 out = 0.5f + data->m_picture_gap * (c.layer + 1);
+	const v3f centre = intToFloat(c.pos - blockpos_nodes, BS) + normal * (out * BS);
+	const v3f rightf(right.X, right.Y, right.Z), upf(up.X, up.Y, up.Z);
+
+	video::S3DVertex vertices[4];
+	LightPair vertex_light[4];
+	for (int k = 0; k < 4; k++) {
+		const f32 s = s_at[k], t = t_at[k];
+		// Texture position across the face (0 to 1, from the top left),
+		// turned like the node's own face when it's the node's picture.
+		v2f uv(s, 1 - t);
+		if (own_picture) {
+			switch (tile.rotation) {
+			case TileRotation::None: break;
+			case TileRotation::R90:  uv.set(1 - uv.Y, uv.X); break;
+			case TileRotation::R180: uv.set(1 - uv.X, 1 - uv.Y); break;
+			case TileRotation::R270: uv.set(uv.Y, 1 - uv.X); break;
+			}
+		}
+		const v2f tc(u0 + uv.X * (u1 - u0), v0 + uv.Y * (v1 - v0));
+
+		vertex_light[k] = light_at(s, t);
+		video::SColor color = encode_light(vertex_light[k], 0);
+		applyFacesShading(color, normal);
+		const v3f pos = centre + rightf * ((s - 0.5f) * BS) + upf * ((t - 0.5f) * BS);
+		vertices[k] = video::S3DVertex(pos, normal, color, tc);
+	}
+
+	// Split the quad along the diagonal that suits its light best, as a
+	// node's face does. Wound so the front faces outwards.
+	static constexpr u16 indices_02[6] = {2, 1, 0, 0, 3, 2};
+	static constexpr u16 indices_13[6] = {3, 1, 0, 2, 1, 3};
+	const bool diag13 = getSmoothLightingQuadDiagonal(vertex_light) == QuadDiagonal::Diag13;
+	collector->append(tile, vertices, 4, diag13 ? indices_13 : indices_02, 6);
 }
