@@ -1,0 +1,88 @@
+// Luanti
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+/*
+	ShedCraft (job 484): coverings.
+
+	A covering is a picture drawn just off one face of a node, read from the
+	node's metadata. It takes no space and is not a node, so wallpaper,
+	flooring, marks and graffiti need no node types of their own. The engine
+	only draws them: every rule about which covering goes where is the game's.
+
+	The metadata key "coverings" holds one covering a line, in stacking order
+	(the first line is nearest the face):
+
+		<face> <picture> [option=value ...]
+
+	See "Coverings" in doc/lua_api.md for the faces, the options and examples.
+	Used by mesh_generator_thread.cpp (reading, on the main thread) and
+	content_mapblock.cpp (drawing, on the mesh threads).
+*/
+
+#pragma once
+
+#include "irrlichttypes.h"
+#include "irr_v3d.h"
+#include <SColor.h>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace video { class ITexture; }
+
+// The node metadata key that holds the covering lines.
+extern const char *const COVERINGS_META_KEY;
+
+// Lines past this many on one face are not drawn (each one stands a little
+// further off the face than the one before it).
+constexpr int COVERINGS_MAX_PER_FACE = 4;
+
+// One covering line as written in the metadata.
+struct CoveringLine
+{
+	// The face, in content_mapblock.cpp's tile_dirs order:
+	// 0 up, 1 down, 2 east (+X), 3 west (-X), 4 north (+Z), 5 south (-Z).
+	u8 face = 0;
+	// The picture: a texture name, modifiers allowed. Empty means the face's
+	// own picture (written "-").
+	std::string picture;
+	// paint=: multiplied with the picture, so its detail shows through.
+	video::SColor paint = video::SColor(0xFFFFFFFF);
+	// tile= and world=: the picture covers tiles_w by tiles_h nodes, and this
+	// line shows one tile of it. With world=, the tile comes from the node's
+	// position, so the pattern runs on across nodes.
+	u16 tiles_w = 1;
+	u16 tiles_h = 1;
+	u16 tile_x = 0; // from 0, counted from the left
+	u16 tile_y = 0; // from 0, counted from the top
+	bool world = false;
+	// part=: the part of the face covered, in sixteenths of a node,
+	// x1, y1, x2, y2 from the bottom left as the face is seen from outside.
+	u8 part[4] = {0, 0, 16, 16};
+};
+
+/*
+	Read the text of a node's "coverings" metadata. Lines that can't be read
+	are skipped: `skipped` (if given) counts them and `first_error` (if given)
+	describes the first one, for the log.
+*/
+std::vector<CoveringLine> parse_coverings(const std::string &text,
+		int *skipped = nullptr, std::string *first_error = nullptr);
+
+// One covering, ready to draw: its line, where it is, and its picture.
+struct CoveringFace
+{
+	v3s16 pos; // absolute node position
+	CoveringLine line;
+	u8 layer = 0; // its place in the stack on this face, 0 nearest the face
+	// Looked up on the main thread. Null when the line uses the face's own
+	// picture, which the mesh thread takes from the node.
+	video::ITexture *texture = nullptr;
+	u32 texture_id = 0;
+	u32 shader_id = 0;
+};
+
+// The coverings of one map block. Made on the main thread and never changed
+// afterwards, so mesh threads can share it without locking.
+using CoveringList = std::vector<CoveringFace>;
+using CoveringListPtr = std::shared_ptr<const CoveringList>;
