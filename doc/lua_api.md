@@ -2896,6 +2896,8 @@ Some of the values in the key-value store are handled specially:
 * `infotext`: Text shown on the screen when the node is pointed at.
               Line-breaks will be applied automatically.
               If the infotext is very long, it will be truncated.
+* `coverings`: Pictures drawn just off the node's faces (ShedCraft engine 3
+               only, not in Luanti). See [Coverings](#coverings).
 
 Example:
 
@@ -2935,6 +2937,64 @@ meta:from_table({
         infotext = "Chest"
     }
 })
+```
+
+Coverings
+---------
+
+ShedCraft engine 3 only (not in Luanti).
+
+A covering is a picture drawn just off one face of a node, such as wallpaper,
+a carpet, a stain or graffiti. It is not a node: it takes no space, adds no
+node types, and can't be pointed at (the face it's on is pointed at instead).
+The engine only draws coverings; what goes where is up to the game.
+
+The node metadata key `coverings` holds one covering a line. Lines are drawn
+in order, the first nearest the face, each a little further off it, so a mark
+on a later line sits on top of wallpaper on an earlier one. Up to 4 lines a
+face are drawn. Each line is:
+
+    <face> <picture> [option=value ...]
+
+* `<face>`: `up`, `down`, `north` (+Z), `south` (-Z), `east` (+X) or
+  `west` (-X).
+* `<picture>`: a texture, modifiers allowed, with no spaces. `-` means the
+  face's own picture (with `paint=`, a face painted with its detail showing).
+  The picture lies the same way as the node's own picture on that face.
+* Options, any order:
+    * `paint=<ColorString>`: multiplied with the picture, so its detail shows
+      through. For example `paint=#c04040`.
+    * `tile=<W>x<H>:<X>,<Y>`: the picture covers W by H nodes; this line shows
+      tile X across (from 0 at the left) and Y down (from 0 at the top). It
+      uses texture coordinates, so a big picture is one texture, not one per
+      node (unlike `[sheet`).
+    * `world=<W>x<H>`: the picture is a pattern W by H nodes, and the tile
+      comes from the node's position, so the pattern runs on across nodes.
+    * `part=<x1>,<y1>,<x2>,<y2>`: only part of the face, in sixteenths of a
+      node from its bottom left as seen from outside. `part=0,0,8,16` is the
+      left half.
+
+A line that can't be read is skipped, and the client's log says why.
+
+Coverings are drawn like the face they are on: not at all where an opaque
+node hides the face, lit like the face (smooth lighting too), seen from the
+front only, and with see-through parts of the picture clipped. They are drawn
+`picture_gap` nodes off the face (a client setting, default 0.0125, which is
+0.2/16), the closest that doesn't flicker; signlike nodes use the same
+distance. Changing `coverings` redraws the node at once, and metadata that
+becomes empty is sent to players (in Luanti it isn't, so a removed covering
+would stay drawn).
+
+A picture sent while the game runs (`core.dynamic_add_media`) can be used once
+it has arrived: put the covering on in the callback.
+
+Example:
+
+```lua
+core.get_meta(pos):set_string("coverings",
+        "north floral_paper.png paint=#ffe0e0\n" ..
+        "north tag_piece.png tile=6x3:2,1\n" ..
+        "up carpet.png world=4x4")
 ```
 
 Item Metadata
