@@ -2060,13 +2060,13 @@ void MapblockMeshGenerator::generate()
 	drawCoverings();
 	const u64 t_end = porting::getTimeUs();
 
-	// Totals over every mesh built, written to the log every 500 meshes.
+	// Totals over every mesh built, written to the log every 50 meshes.
 	static std::atomic<u64> meshes{0}, faces{0}, us_total{0}, us_coverings{0};
 	faces += data->m_coverings.size();
 	us_total += t_end - t_start;
 	us_coverings += t_end - t_nodes;
 	const u64 count = ++meshes;
-	if (count % 500 == 0) {
+	if (count % 50 == 0) {
 		actionstream << "Coverings spike: " << count << " meshes, "
 			<< faces.load() << " covering faces, "
 			<< us_total.load() << " us building meshes, "
