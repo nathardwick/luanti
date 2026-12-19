@@ -104,6 +104,10 @@ public:
 	/// @brief Return average color of a texture string
 	virtual video::SColor getTextureAverageColor(const std::string &image)=0;
 
+	/// ShedCraft (job 484): true if every pixel of the texture is fully
+	/// opaque, false if any is see-through or it can't be made. Main thread.
+	virtual bool isTextureOpaque(const std::string &image)=0;
+
 	// Note: this method is here because caching is the decision of the
 	// API user, even if his access is read-only.
 

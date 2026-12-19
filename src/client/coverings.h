@@ -78,9 +78,19 @@ struct CoveringFace
 	// later. 0 when the line uses the face's own picture.
 	u32 texture_id = 0;
 	u32 shader_id = 0;
+	// The picture has no see-through pixels, so if the line covers the whole
+	// face, nothing under it (the face, lines nearer it) needs drawing.
+	bool picture_opaque = false;
 };
 
 // The coverings of one map block. Made on the main thread and never changed
 // afterwards, so mesh threads can share it without locking.
 using CoveringList = std::vector<CoveringFace>;
 using CoveringListPtr = std::shared_ptr<const CoveringList>;
+
+// A key for one face of one node: its position and face (0 to 5).
+inline u64 covering_face_key(v3s16 pos, u8 face)
+{
+	return ((u64)(u16)pos.X << 35) | ((u64)(u16)pos.Y << 19) |
+		((u64)(u16)pos.Z << 3) | face;
+}

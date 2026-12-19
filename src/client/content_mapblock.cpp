@@ -669,6 +669,11 @@ void MapblockMeshGenerator::drawSolidNode()
 				continue;
 		}
 
+		// ShedCraft (job 484): an opaque covering over the whole face hides it.
+		if (!LIQUID && !covered_faces.empty() &&
+				covered_faces.count(covering_face_key(p1, face)))
+			continue;
+
 		bool backface_culling = !LIQUID;
 		if (n2 != CONTENT_AIR) {
 			const ContentFeatures &f2 = nodedef->get(n2);
@@ -2043,6 +2048,7 @@ void MapblockMeshGenerator::generate()
 	assert(data->m_vmanip.m_area.contains(blockpos_nodes - 3));
 	assert(data->m_vmanip.m_area.contains(blockpos_nodes + v3s16(data->m_side_length + 2)));
 
+	findCoveredFaces(); // ShedCraft (job 484)
 	for (cur_node.p.Z = 0; cur_node.p.Z < data->m_side_length; cur_node.p.Z++)
 	for (cur_node.p.Y = 0; cur_node.p.Y < data->m_side_length; cur_node.p.Y++)
 	for (cur_node.p.X = 0; cur_node.p.X < data->m_side_length; cur_node.p.X++) {
@@ -2080,6 +2086,33 @@ static constexpr v3s16 covering_up[6] = {
 	v3s16(0, 1, 0), v3s16(0, 1,  0),
 };
 
+void MapblockMeshGenerator::findCoveredFaces()
+{
+	covered_faces.clear();
+	for (const CoveringListPtr &list : data->m_coverings)
+	for (const CoveringFace &c : *list) {
+		const CoveringLine &line = c.line;
+		const bool whole_face = line.part[0] == 0 && line.part[1] == 0 &&
+				line.part[2] == 16 && line.part[3] == 16;
+		if (!whole_face)
+			continue;
+		bool opaque = c.picture_opaque;
+		if (line.picture.empty()) {
+			// The face's own picture, painted: opaque if the node is a plain
+			// opaque cube, whose face it would draw again.
+			const ContentFeatures &f = nodedef->get(data->m_vmanip.getNodeNoExNoEmerge(c.pos));
+			opaque = f.drawtype == NDT_NORMAL && f.alpha == ALPHAMODE_OPAQUE;
+		}
+		if (!opaque)
+			continue;
+		auto it = covered_faces.find(covering_face_key(c.pos, line.face));
+		if (it == covered_faces.end())
+			covered_faces[covering_face_key(c.pos, line.face)] = c.layer;
+		else
+			it->second = std::max(it->second, c.layer);
+	}
+}
+
 void MapblockMeshGenerator::drawCoverings()
 {
 	for (const CoveringListPtr &list : data->m_coverings)
@@ -2097,6 +2130,11 @@ void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
 		return;
 	if (NDT_solidness[nodedef->get(neighbor).drawtype] == 2)
 		return; // hidden behind an opaque node, like the face itself
+	if (!covered_faces.empty()) {
+		auto it = covered_faces.find(covering_face_key(c.pos, line.face));
+		if (it != covered_faces.end() && c.layer < it->second)
+			return; // under an opaque covering
+	}
 
 	// The picture: a texture of its own, or the face's own picture.
 	TileSpec tile;
@@ -2113,7 +2151,7 @@ void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
 			return; // its picture hasn't arrived (yet)
 		layer.texture_id = c.texture_id;
 		layer.shader_id = c.shader_id;
-		layer.material_type = TILE_MATERIAL_BASIC;
+		layer.material_type = c.picture_opaque ? TILE_MATERIAL_OPAQUE : TILE_MATERIAL_BASIC;
 		layer.color = video::SColor(0xFFFFFFFF);
 	}
 	for (TileLayer &layer : tile.layers) {

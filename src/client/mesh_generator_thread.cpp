@@ -11,6 +11,7 @@
 #include "map.h"
 #include "util/directiontables.h"
 #include "porting.h"
+#include <unordered_map>
 #include "log.h"
 #include "nodemetadata.h"
 #include "client/texturesource.h"
@@ -55,13 +56,32 @@ void QueuedMeshUpdate::retrieveBlocks(Map *map, u16 cell_size)
 	its node metadata and look up their pictures (main thread only: textures
 	can only be made there). Returns nullptr when the block has none.
 */
+// Whether a picture has no see-through pixels, remembered per picture once
+// it has been made (a picture that hasn't arrived yet is asked again).
+static bool picture_is_opaque(ITextureSource *tsrc, const std::string &picture)
+{
+	static std::unordered_map<std::string, bool> known; // main thread only
+	auto it = known.find(picture);
+	if (it != known.end())
+		return it->second;
+	if (!tsrc->isKnownSourceImage(picture.substr(0, picture.find('^'))))
+		return false;
+	bool opaque = tsrc->isTextureOpaque(picture);
+	known[picture] = opaque;
+	return opaque;
+}
+
 static CoveringListPtr read_block_coverings(Client *client, MapBlock *block)
 {
 	ITextureSource *tsrc = client->getTextureSource();
-	// Coverings are drawn like a node's face, with see-through parts
-	// clipped (TILE_MATERIAL_BASIC), so marks with clear parts work.
-	const u32 shader_id = client->getShaderSource()->getShader("nodes_shader",
+	// Coverings are drawn like a node's face: an opaque picture like an
+	// opaque cube, and one with see-through parts with them clipped
+	// (TILE_MATERIAL_BASIC), so marks with clear parts work.
+	IShaderSource *shdsrc = client->getShaderSource();
+	const u32 shader_clip = shdsrc->getShader("nodes_shader",
 			TILE_MATERIAL_BASIC, NDT_NORMAL, ShaderFeatures());
+	const u32 shader_opaque = shdsrc->getShader("nodes_shader",
+			TILE_MATERIAL_OPAQUE, NDT_NORMAL, ShaderFeatures());
 	auto list = std::make_shared<CoveringList>();
 	int skipped_total = 0;
 	std::string first_error;
@@ -91,12 +111,13 @@ static CoveringListPtr read_block_coverings(Client *client, MapBlock *block)
 			CoveringFace c;
 			c.pos = block->getPosRelative() + it.first;
 			c.layer = on_face[line.face]++;
-			c.shader_id = shader_id;
 			if (!line.picture.empty()) {
 				// Makes the texture now if it's new. A picture that isn't
 				// there yet gets an id too, and Luanti fills it in when the
 				// picture arrives (TextureSource::insertSourceImage).
 				tsrc->getTextureForMesh(line.picture, &c.texture_id);
+				c.picture_opaque = picture_is_opaque(tsrc, line.picture);
+				c.shader_id = c.picture_opaque ? shader_opaque : shader_clip;
 			}
 			c.line = std::move(line);
 			list->push_back(std::move(c));
