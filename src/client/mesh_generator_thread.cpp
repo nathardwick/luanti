@@ -11,6 +11,7 @@
 #include "map.h"
 #include "util/directiontables.h"
 #include "porting.h"
+#include "log.h"
 #include "nodemetadata.h"
 #include "client/texturesource.h"
 #include "client/shader.h"
@@ -73,6 +74,8 @@ static int covering_face_index(const std::string &name)
 
 void QueuedMeshUpdate::collectCoverings(Client *client, u16 cell_size)
 {
+	// Timed for the spike: this runs on the main thread.
+	const u64 t_start = porting::getTimeUs();
 	coverings.clear();
 	const v3s16 p_max = p + v3s16(cell_size - 1);
 	ITextureSource *tsrc = client->getTextureSource();
@@ -110,6 +113,15 @@ void QueuedMeshUpdate::collectCoverings(Client *client, u16 cell_size)
 					TILE_MATERIAL_BASIC, NDT_NORMAL, features);
 			coverings.push_back(c);
 		}
+	}
+
+	static u64 calls = 0, us_total = 0, found = 0; // main thread only
+	us_total += porting::getTimeUs() - t_start;
+	found += coverings.size();
+	if (++calls % 500 == 0) {
+		actionstream << "Coverings spike: " << calls << " mesh updates queued, "
+			<< found << " coverings read, " << us_total
+			<< " us reading them on the main thread" << std::endl;
 	}
 }
 
