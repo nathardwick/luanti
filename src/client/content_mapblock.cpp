@@ -2154,10 +2154,19 @@ void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
 		layer.material_type = c.picture_opaque ? TILE_MATERIAL_OPAQUE : TILE_MATERIAL_BASIC;
 		layer.color = video::SColor(0xFFFFFFFF);
 	}
+	// While the node is being dug, its crack shows on the covering too, since
+	// an opaque covering hides the face the crack would be drawn on. The crack
+	// is drawn once across each node, so it's scaled up by the tile count.
+	const bool cracked = c.pos - blockpos_nodes == data->m_crack_pos_relative;
 	for (TileLayer &layer : tile.layers) {
 		if (layer.empty())
 			continue;
 		layer.material_flags |= MATERIAL_FLAG_BACKFACE_CULLING;
+		if (cracked) {
+			layer.material_flags |= MATERIAL_FLAG_CRACK;
+			if (!own_picture)
+				layer.scale = std::min<u16>(line.tiles_w, 255);
+		}
 		// paint= is multiplied, so the picture's detail shows through.
 		layer.color.setRed(layer.color.getRed() * line.paint.getRed() / 255);
 		layer.color.setGreen(layer.color.getGreen() * line.paint.getGreen() / 255);
