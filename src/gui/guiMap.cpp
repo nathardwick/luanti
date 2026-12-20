@@ -425,6 +425,11 @@ bool GUIMap::OnEvent(const SEvent &event)
 			if (m_menu_open) {
 				s32 item = menuItemAt(pos);
 				m_menu_open = false;
+				// Count the block under the pointer as already sent, so no
+				// HOVER follows the menu's answer. "Go there" closes the
+				// GUI screen, and a HOVER sent after that makes the server
+				// warn about a GUI screen it hasn't sent.
+				m_hover_sent = blockAt(pos);
 				if (item >= 0)
 					send("MENU:" + itos(item + 1) + "," + itos(m_menu_block.X) + "," +
 							itos(m_menu_block.Y));
