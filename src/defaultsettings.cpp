@@ -148,7 +148,7 @@ void set_default_settings()
 	settings->setDefault("keymap_chat", "SYSTEM_SCANCODE_23"); // KEY_KEY_T
 	settings->setDefault("keymap_cmd", "SYSTEM_SCANCODE_56"); // /
 	settings->setDefault("keymap_cmd_local", "SYSTEM_SCANCODE_55"); // .
-	settings->setDefault("keymap_minimap", "SYSTEM_SCANCODE_16|GAMEPAD_BUTTON_4"); // KEY_KEY_M|Gamepad Back (ShedCraft: M, not V)
+	settings->setDefault("keymap_minimap", "SYSTEM_SCANCODE_25|GAMEPAD_BUTTON_4"); // KEY_KEY_V|Gamepad Back (ShedCraft: back on V, so M opens the game's map)
 	settings->setDefault("keymap_console", "SYSTEM_SCANCODE_67"); // KEY_F10
 
 	// see <https://github.com/luanti-org/luanti/issues/12792>
@@ -160,7 +160,7 @@ void set_default_settings()
 	settings->setDefault("keymap_noclip", "SYSTEM_SCANCODE_11"); // KEY_KEY_H
 	settings->setDefault("keymap_hotbar_next", "SYSTEM_SCANCODE_17|GAMEPAD_BUTTON_10"); // KEY_KEY_N|Gamepad RB
 	settings->setDefault("keymap_hotbar_previous", "SYSTEM_SCANCODE_5|GAMEPAD_BUTTON_9"); // KEY_KEY_B|Gamepad LB
-	settings->setDefault("keymap_mute", ""); // ShedCraft: none, because M opens the minimap
+	settings->setDefault("keymap_mute", ""); // ShedCraft: none, because M opens the game's map
 	settings->setDefault("keymap_increase_volume", "");
 	settings->setDefault("keymap_decrease_volume", "");
 	settings->setDefault("keymap_cinematic", "");

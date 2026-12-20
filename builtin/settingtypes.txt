@@ -232,7 +232,7 @@ keymap_autoforward (Toggle automatic forward) key
 
 keymap_cinematic (Toggle cinematic mode) key
 
-keymap_minimap (Toggle minimap) key SYSTEM_SCANCODE_16|GAMEPAD_BUTTON_4
+keymap_minimap (Toggle minimap) key SYSTEM_SCANCODE_25|GAMEPAD_BUTTON_4
 
 keymap_screenshot (Screenshot) key SYSTEM_SCANCODE_69|GAMEPAD_BUTTON_14
 

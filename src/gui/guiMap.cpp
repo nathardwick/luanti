@@ -278,6 +278,28 @@ void GUIMap::draw()
 
 	// The coordinates of the block under the pointer, at the top middle.
 	gui::IGUIFont *font = g_fontengine->getFont();
+
+	// The tooltip of the marker under the pointer (the top one, drawn last),
+	// just below and right of the pointer.
+	if (font && m_pointer_inside && !m_menu_open && !m_left_down) {
+		const Marker *under = nullptr;
+		for (const Marker &m : m_markers) {
+			v2f at = toScreen(v2f(m.pos.X + 0.5f, m.pos.Y + 0.5f));
+			f32 half = std::max(m.size / 2.0f, 6.0f);
+			if (!m.tooltip.empty() && std::fabs(at.X - m_pointer.X) <= half &&
+					std::fabs(at.Y - m_pointer.Y) <= half)
+				under = &m;
+		}
+		if (under) {
+			core::dimension2d<u32> size = font->getDimension(under->tooltip.c_str());
+			s32 x = m_pointer.X + 14, y = m_pointer.Y + 18;
+			core::rect<s32> back(x - 4, y - 2, x + size.Width + 4, y + size.Height + 2);
+			driver->draw2DRectangle(video::SColor(220, 20, 20, 24), back, &clip);
+			font->draw(under->tooltip.c_str(), core::rect<s32>(x, y, x + size.Width, y + size.Height),
+					video::SColor(255, 255, 255, 255), false, false, &clip);
+		}
+	}
+
 	if (font && m_pointer_inside) {
 		v2s32 block = blockAt(m_pointer);
 		std::wstring text = utf8_to_wide("X: " + itos(block.X) + "  Z: " + itos(block.Y));

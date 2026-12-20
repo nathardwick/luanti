@@ -3407,6 +3407,55 @@ Elements
     * Syntax: `<begin>,<end>` (two numbers separated by a comma)
 * `animation speed` (Optional): Sets the animation speed in FPS, as a number. Default: 0.0
 
+### `map[<X>,<Y>;<W>,<H>;<name>;<x>,<z>;<zoom>;<most out>;<most in>;<daylight>]`
+
+* ShedCraft engine 3 only. A map from above that the player drags with the
+  left mouse button and zooms with the mouse wheel, on their own computer, so
+  it moves at the frame rate with no round trip to the server.
+* North (+z) is up. The map draws nothing itself: the server gives it
+  pictures with `map_tile[]`.
+* `name`: Element name, used by `map_tile[]`, `map_marker[]` and `map_menu[]`,
+  and the field the map sends its events in.
+* `x`,`z`: the block at the middle of the view when the map opens.
+* `zoom` (optional): screen pixels per block. Default `1`.
+* `most out`, `most in` (optional): the zoom range. Default `0.125` and `50`.
+* `daylight` (optional): how bright the day is, `0` (night) to `1` (day).
+  Tiles with a light picture are darkened by it, and their lamps glow
+  through. Default `1`.
+* The wheel zooms in steps round the pointer, with a short glide; Ctrl gives
+  finer steps. The block under the pointer and the zoom are shown on the map.
+* Drawn again with the same `name`, `x`,`z` and `zoom`, the map keeps the
+  player's own view. A new start view moves it.
+* `fields[name]` is one of:
+  * `CLICK:<x>,<z>`: a left click that didn't drag.
+  * `VIEW:<x>,<z>,<zoom>`: where the view settled after a drag or zoom.
+  * `HOVER:<x>,<z>`: the pointer resting on a block.
+  * `MENU:<item>,<x>,<z>`: a choice from the right-click menu, counting from
+    1, or `0` when the map has no menu.
+  * `AREA:<x1>,<z1>,<x2>,<z2>`: a box drawn with the right mouse button.
+
+### `map_tile[<map name>;<x>,<z>;<size>;<texture>;<light texture>]`
+
+* ShedCraft engine 3 only. A picture on a `map[]`, covering `size` blocks
+  each way from its corner with the smallest x and z (the south-west).
+* One picture can cover any number of blocks, so coarse pictures can be
+  given for zooming out. Finer ones are drawn over coarser ones, and are
+  left out when their pixels would be too small to see.
+* `light texture` (optional): drawn over the tile at night, so lamps glow.
+  Use the tile's colours, with the lamp light as each pixel's alpha.
+
+### `map_marker[<map name>;<x>,<z>;<texture>;<size>;<turn>;<tooltip>]`
+
+* ShedCraft engine 3 only. A picture at a block of a `map[]`, `size` pixels
+  across at every zoom.
+* `turn` (optional): degrees anticlockwise, 0 pointing north.
+* `tooltip` (optional): shown while the pointer is on the marker.
+
+### `map_menu[<map name>;<item>,<item>,...]`
+
+* ShedCraft engine 3 only. The items of the menu a right click on the map
+  opens at the pointer. A choice sends `MENU:<item>,<x>,<z>`.
+
 ### `item_image[<X>,<Y>;<W>,<H>;<item name>]`
 
 * Show an inventory image of registered item/node
