@@ -48,6 +48,7 @@
 #include "guiItemImage.h"
 #include "guiScrollContainer.h"
 #include "guiScene.h"
+#include "guiMap.h" // ShedCraft
 #include "gui/StyleSpec.h"
 #include "gui/guiTable.h"
 
@@ -3093,6 +3094,148 @@ void GUIFormSpecMenu::parseModel(parserData *data, const std::string &element)
 	m_fields.push_back(spec);
 }
 
+// ShedCraft: map[<X>,<Y>;<W>,<H>;<name>;<x>,<z>;<zoom>;<most out>;<most in>;<daylight>]
+// A map dragged and zoomed on the player's computer (guiMap.h).
+void GUIFormSpecMenu::parseMap(parserData *data, const std::string &element)
+{
+	MY_CHECKCLIENT("map");
+
+	std::vector<std::string> parts;
+	if (!precheckElement("map", element, 5, 8, parts))
+		return;
+	if (parts.size() < 8)
+		parts.resize(8);
+
+	std::vector<std::string> v_pos = split(parts[0], ',');
+	std::vector<std::string> v_geom = split(parts[1], ',');
+	std::string name = parts[2];
+	std::vector<std::string> v_centre = split(parts[3], ',');
+
+	MY_CHECKPOS("map", 0);
+	MY_CHECKGEOM("map", 1);
+	if (v_centre.size() != 2) {
+		errorstream << "Invalid map element: the view needs x,z: '" << element << "'" << std::endl;
+		return;
+	}
+
+	v2s32 pos;
+	v2s32 geom;
+	if (data->real_coordinates) {
+		pos = getRealCoordinateBasePos(v_pos);
+		geom = getRealCoordinateGeometry(v_geom);
+	} else {
+		pos = getElementBasePos(&v_pos);
+		geom.X = stof(v_geom[0]) * (float)imgsize.X;
+		geom.Y = stof(v_geom[1]) * (float)imgsize.Y;
+	}
+
+	FieldSpec spec(name, L"", L"", 258 + m_fields.size());
+	spec.ftype = f_Map;
+
+	core::rect<s32> rect(pos, pos + geom);
+	GUIMap *e = new GUIMap(Environment, data->current_parent, spec.fid, rect, m_tsrc);
+
+	if (!parts[5].empty() && !parts[6].empty())
+		e->setZoomRange(stof(parts[5]), stof(parts[6]));
+	e->setDaylight(parts[7].empty() ? 1.0f : stof(parts[7]));
+
+	// The player's own view stays when the form is drawn again with the same
+	// start view; a new start view moves it.
+	std::string start = parts[3] + ";" + parts[4];
+	auto kept = m_kept_map_views.find(name);
+	if (kept != m_kept_map_views.end() && kept->second.start == start) {
+		e->setView(kept->second.centre, kept->second.zoom);
+	} else {
+		e->setView(v2f(stof(v_centre[0]), stof(v_centre[1])),
+				parts[4].empty() ? 1.0f : stof(parts[4]));
+		m_kept_map_views[name] = KeptMapView{start, e->getCentre(), e->getZoom()};
+	}
+
+	e->setPointer(m_pointer);
+
+	s32 fid = spec.fid;
+	e->setOnEvent([this, fid]() {
+		for (FieldSpec &s : m_fields) {
+			if (s.fid == fid) {
+				s.send = true;
+				acceptInput();
+				s.send = false;
+				return;
+			}
+		}
+	});
+
+	auto style = getStyleForElement("map", name);
+	e->setNotClipped(style[StyleSpec::STATE_DEFAULT].getBool(StyleSpec::NOCLIP, false));
+
+	m_maps.emplace_back(name, e); // keeps its reference, dropped in removeAll
+	m_fields.push_back(spec);
+}
+
+GUIMap *GUIFormSpecMenu::getMap(const std::string &name)
+{
+	for (auto &map : m_maps)
+		if (map.first == name)
+			return map.second;
+	return nullptr;
+}
+
+// ShedCraft: map_tile[<map name>;<x>,<z>;<size>;<texture>;<light texture>]
+void GUIFormSpecMenu::parseMapTile(parserData *data, const std::string &element)
+{
+	std::vector<std::string> parts;
+	if (!precheckElement("map_tile", element, 4, 5, parts))
+		return;
+	GUIMap *map = getMap(parts[0]);
+	std::vector<std::string> v_corner = split(parts[1], ',');
+	if (!map || v_corner.size() != 2) {
+		errorstream << "Invalid map_tile element: '" << element << "'" << std::endl;
+		return;
+	}
+	video::ITexture *light = nullptr;
+	if (parts.size() >= 5 && !parts[4].empty())
+		light = m_tsrc->getTexture(unescape_string(parts[4]));
+	map->addTile(v2f(stof(v_corner[0]), stof(v_corner[1])), stof(parts[2]),
+			m_tsrc->getTexture(unescape_string(parts[3])), light);
+}
+
+// ShedCraft: map_marker[<map name>;<x>,<z>;<texture>;<size>;<turn>;<tooltip>]
+void GUIFormSpecMenu::parseMapMarker(parserData *data, const std::string &element)
+{
+	std::vector<std::string> parts;
+	if (!precheckElement("map_marker", element, 4, 6, parts))
+		return;
+	if (parts.size() < 6)
+		parts.resize(6);
+	GUIMap *map = getMap(parts[0]);
+	std::vector<std::string> v_pos = split(parts[1], ',');
+	if (!map || v_pos.size() != 2) {
+		errorstream << "Invalid map_marker element: '" << element << "'" << std::endl;
+		return;
+	}
+	map->addMarker(v2f(stof(v_pos[0]), stof(v_pos[1])),
+			m_tsrc->getTexture(unescape_string(parts[2])), stoi(parts[3]),
+			parts[4].empty() ? 0.0f : stof(parts[4]),
+			utf8_to_wide(unescape_string(parts[5])));
+}
+
+// ShedCraft: map_menu[<map name>;<item>,<item>,...]
+void GUIFormSpecMenu::parseMapMenu(parserData *data, const std::string &element)
+{
+	std::vector<std::string> parts;
+	if (!precheckElement("map_menu", element, 2, 2, parts))
+		return;
+	GUIMap *map = getMap(parts[0]);
+	if (!map) {
+		errorstream << "Invalid map_menu element: '" << element << "'" << std::endl;
+		return;
+	}
+	std::vector<std::wstring> items;
+	for (const std::string &item : split(parts[1], ','))
+		items.push_back(utf8_to_wide(unescape_string(item)));
+	map->setMenu(items);
+}
+
 void GUIFormSpecMenu::parseAllowClose(parserData *data, const std::string &element)
 {
 	m_allowclose = is_yes(element);
@@ -3118,6 +3261,9 @@ void GUIFormSpecMenu::removeAll()
 		clickthrough_it->drop();
 	for (auto &scroll_container_it : m_scroll_containers)
 		scroll_container_it.second->drop();
+	for (auto &map_it : m_maps) // ShedCraft
+		map_it.second->drop();
+	m_maps.clear();
 }
 
 const std::unordered_map<std::string, std::function<void(GUIFormSpecMenu*, GUIFormSpecMenu::parserData *data,
@@ -3170,6 +3316,10 @@ const std::unordered_map<std::string, std::function<void(GUIFormSpecMenu*, GUIFo
 		{"scroll_container_end",   &GUIFormSpecMenu::parseScrollContainerEnd},
 		{"set_focus",              &GUIFormSpecMenu::parseSetFocus},
 		{"model",                  &GUIFormSpecMenu::parseModel},
+		{"map",                    &GUIFormSpecMenu::parseMap},
+		{"map_tile",               &GUIFormSpecMenu::parseMapTile},
+		{"map_marker",             &GUIFormSpecMenu::parseMapMarker},
+		{"map_menu",               &GUIFormSpecMenu::parseMapMenu},
 		{"allow_close",            &GUIFormSpecMenu::parseAllowClose},
 };
 
@@ -3263,6 +3413,15 @@ void GUIFormSpecMenu::regenerateGui(v2u32 screensize)
 	if (m_held_mouse_button != BET_OTHER) {
 		// Inventory list interaction -> focus "this". See also: `setInitialFocus`
 		m_focused_element = std::nullopt;
+	}
+
+	// ShedCraft: keep each map's view for the form drawn again (map[])
+	for (auto &map_it : m_maps) {
+		auto kept = m_kept_map_views.find(map_it.first);
+		if (kept != m_kept_map_views.end()) {
+			kept->second.centre = map_it.second->getCentre();
+			kept->second.zoom = map_it.second->getZoom();
+		}
 	}
 
 	removeAll();
@@ -4424,6 +4583,10 @@ void GUIFormSpecMenu::acceptInput(FormspecQuitMode quitmode)
 						else
 							fields[name] = "VAL:" + itos(e->getPos());
 					}
+				} else if (s.ftype == f_Map) { // ShedCraft
+					GUIMap *map = getMap(s.fname);
+					if (map)
+						fields[name] = map->takeEvent();
 				} else if (s.ftype == f_AnimatedImage) {
 					IGUIElement *element = getElementFromId(s.fid, true);
 					GUIAnimatedImage *e = nullptr;
@@ -4534,6 +4697,22 @@ bool GUIFormSpecMenu::preprocessEvent(const SEvent& event)
 			}
 		}
 	}
+	// ShedCraft: a right press on a map[] goes to the map (for its menu and
+	// box), which takes the focus, as a left press would give it.
+	if (event.EventType == EET_MOUSE_INPUT_EVENT &&
+			event.MouseInput.Event == EMIE_RMOUSE_PRESSED_DOWN) {
+		gui::IGUIElement *hovered =
+			Environment->getRootGUIElement()->getElementFromPoint(
+				core::position2d<s32>(event.MouseInput.X, event.MouseInput.Y));
+		for (auto &map_it : m_maps) {
+			if (hovered == map_it.second) {
+				Environment->setFocus(hovered);
+				hovered->OnEvent(event);
+				return true;
+			}
+		}
+	}
+
 	// Mouse wheel and move events: send to hovered element instead of focused
 	if (event.EventType == EET_MOUSE_INPUT_EVENT &&
 			(event.MouseInput.Event == EMIE_MOUSE_WHEEL ||

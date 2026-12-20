@@ -29,6 +29,7 @@ class ISimpleTextureSource;
 class Client;
 class GUIHyperText;
 class GUIScrollContainer;
+class GUIMap; // ShedCraft
 class ISoundManager;
 
 enum FormspecFieldType {
@@ -42,6 +43,7 @@ enum FormspecFieldType {
 	f_ItemImage,
 	f_HyperText,
 	f_AnimatedImage,
+	f_Map, // ShedCraft: map[]
 	f_Unknown
 };
 
@@ -386,6 +388,12 @@ protected:
 	std::map<std::string, HyperTipSpec> m_hypertip_map;
 	std::vector<std::pair<gui::IGUIElement *, TooltipSpec>> m_tooltip_rects;
 	std::vector<std::pair<FieldSpec, GUIScrollBar *>> m_scrollbars;
+	// ShedCraft: the map[] elements, by name, and each one's view kept
+	// across the form being drawn again (with the start view it was given).
+	std::vector<std::pair<std::string, GUIMap *>> m_maps;
+	struct KeptMapView { std::string start; v2f centre; f32 zoom; };
+	std::unordered_map<std::string, KeptMapView> m_kept_map_views;
+	GUIMap *getMap(const std::string &name);
 	std::vector<std::pair<FieldSpec, std::vector<std::string>>> m_dropdowns;
 	std::vector<gui::IGUIElement *> m_clickthrough_elements;
 	std::vector<std::pair<std::string, GUIScrollContainer *>> m_scroll_containers;
@@ -535,6 +543,11 @@ private:
 	void parseStyle(parserData *data, const std::string &element);
 	void parseSetFocus(parserData *, const std::string &element);
 	void parseModel(parserData *data, const std::string &element);
+	// ShedCraft: map[], map_tile[], map_marker[], map_menu[]
+	void parseMap(parserData *data, const std::string &element);
+	void parseMapTile(parserData *data, const std::string &element);
+	void parseMapMarker(parserData *data, const std::string &element);
+	void parseMapMenu(parserData *data, const std::string &element);
 	void parseAllowClose(parserData *data, const std::string &element);
 
 	bool parseMiddleRect(const std::string &value, core::rect<s32> *parsed_rect);
