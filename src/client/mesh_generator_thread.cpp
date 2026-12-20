@@ -11,6 +11,11 @@
 #include "map.h"
 #include "util/directiontables.h"
 #include "porting.h"
+#include <unordered_map>
+#include "log.h"
+#include "nodemetadata.h"
+#include "client/texturesource.h"
+#include "client/shader.h"
 
 /*
 	QueuedMeshUpdate
@@ -43,6 +48,112 @@ void QueuedMeshUpdate::retrieveBlocks(Map *map, u16 cell_size)
 			}
 		}
 		i++;
+	}
+}
+
+/*
+	ShedCraft (job 484): coverings. Read one map block's covering lines from
+	its node metadata and look up their pictures (main thread only: textures
+	can only be made there). Returns nullptr when the block has none.
+*/
+// Whether a picture has no see-through pixels, remembered per picture once
+// it has been made (a picture that hasn't arrived yet is asked again).
+static bool picture_is_opaque(ITextureSource *tsrc, const std::string &picture)
+{
+	static std::unordered_map<std::string, bool> known; // main thread only
+	auto it = known.find(picture);
+	if (it != known.end())
+		return it->second;
+	if (!tsrc->isKnownSourceImage(picture.substr(0, picture.find('^'))))
+		return false;
+	bool opaque = tsrc->isTextureOpaque(picture);
+	known[picture] = opaque;
+	return opaque;
+}
+
+static CoveringListPtr read_block_coverings(Client *client, MapBlock *block)
+{
+	ITextureSource *tsrc = client->getTextureSource();
+	// Coverings are drawn like a node's face: an opaque picture like an
+	// opaque cube, and one with see-through parts with them clipped
+	// (TILE_MATERIAL_BASIC), so marks with clear parts work.
+	IShaderSource *shdsrc = client->getShaderSource();
+	const u32 shader_clip = shdsrc->getShader("nodes_shader",
+			TILE_MATERIAL_BASIC, NDT_NORMAL, ShaderFeatures());
+	const u32 shader_opaque = shdsrc->getShader("nodes_shader",
+			TILE_MATERIAL_OPAQUE, NDT_NORMAL, ShaderFeatures());
+	auto list = std::make_shared<CoveringList>();
+	int skipped_total = 0;
+	std::string first_error;
+
+	for (const auto &it : block->m_node_metadata) {
+		const std::string &text = it.second->getString(COVERINGS_META_KEY);
+		if (text.empty())
+			continue;
+
+		int skipped = 0;
+		std::string error;
+		std::vector<CoveringLine> lines = parse_coverings(text, &skipped, &error);
+		if (skipped > 0 && skipped_total == 0)
+			first_error = error;
+		skipped_total += skipped;
+
+		// Each line on a face stands a little further off it than the last.
+		u8 on_face[6] = {};
+		for (CoveringLine &line : lines) {
+			if (on_face[line.face] >= COVERINGS_MAX_PER_FACE) {
+				if (skipped_total == 0)
+					first_error = "more than " +
+						std::to_string(COVERINGS_MAX_PER_FACE) + " on one face";
+				skipped_total++;
+				continue;
+			}
+			CoveringFace c;
+			c.pos = block->getPosRelative() + it.first;
+			c.layer = on_face[line.face]++;
+			if (!line.picture.empty()) {
+				// Makes the texture now if it's new. A picture that isn't
+				// there yet gets an id too, and Luanti fills it in when the
+				// picture arrives (TextureSource::insertSourceImage).
+				tsrc->getTextureForMesh(line.picture, &c.texture_id);
+				c.picture_opaque = picture_is_opaque(tsrc, line.picture);
+				c.shader_id = c.picture_opaque ? shader_opaque : shader_clip;
+			}
+			c.line = std::move(line);
+			list->push_back(std::move(c));
+		}
+	}
+
+	if (skipped_total > 0) {
+		warningstream << "Coverings in map block " << block->getPos()
+			<< ": skipped " << skipped_total << " line(s), the first "
+			<< first_error << std::endl;
+	}
+	if (list->empty())
+		return nullptr;
+	return list;
+}
+
+void QueuedMeshUpdate::collectCoverings(Client *client, u16 cell_size)
+{
+	coverings.clear();
+	const v3s16 p_max = p + v3s16(cell_size);
+	for (MapBlock *block : map_blocks) {
+		// Only blocks in this mesh cell, not the margin around it. (Each
+		// axis on its own: v3s16's < and >= compare in sort order, which
+		// let some margin blocks in, so their coverings were drawn twice.)
+		if (!block)
+			continue;
+		const v3s16 bp = block->getPos();
+		if (bp.X < p.X || bp.Y < p.Y || bp.Z < p.Z ||
+				bp.X >= p_max.X || bp.Y >= p_max.Y || bp.Z >= p_max.Z)
+			continue;
+		if (block->coverings_stale) {
+			block->coverings = read_block_coverings(client, block);
+			block->coverings_stale = false;
+		}
+		if (block->coverings)
+			coverings.push_back(block->coverings);
 	}
 }
 
@@ -93,6 +204,7 @@ MeshUpdateQueue::MeshUpdateQueue(Client *client):
 	m_cache_smooth_lighting = g_settings->getBool("smooth_lighting");
 	m_cache_enable_water_reflections = g_settings->getBool("enable_water_reflections");
 	m_cache_enable_waving_water = g_settings->getBool("enable_waving_water");
+	m_cache_picture_gap = g_settings->getFloat("picture_gap", 0.0f, 0.5f);
 }
 
 MeshUpdateQueue::~MeshUpdateQueue()
@@ -133,6 +245,7 @@ bool MeshUpdateQueue::addBlock(Map *map, v3s16 p, bool ack_block_to_server,
 			q->crack_pos = m_client->getCrackPos();
 			q->urgent |= urgent;
 			q->retrieveBlocks(map, mesh_grid.cell_size);
+			q->collectCoverings(m_client, mesh_grid.cell_size);
 			return true;
 		}
 	}
@@ -148,6 +261,7 @@ bool MeshUpdateQueue::addBlock(Map *map, v3s16 p, bool ack_block_to_server,
 	q->crack_pos = m_client->getCrackPos();
 	q->urgent = urgent;
 	q->retrieveBlocks(map, mesh_grid.cell_size);
+	q->collectCoverings(m_client, mesh_grid.cell_size);
 
 	/*
 		Air blocks won't suddenly become visible due to a neighbor update, so
@@ -198,6 +312,7 @@ void MeshUpdateQueue::reAddBlock(MeshUpdateResult &r)
 	q->crack_pos = m_client->getCrackPos();
 	q->urgent = r.urgent;
 	q->map_blocks = std::move(r.map_blocks);
+	q->collectCoverings(m_client, mesh_grid.cell_size);
 
 	m_queue.push_back(q.release());
 }
@@ -286,6 +401,11 @@ void MeshUpdateQueue::fillDataFromMapBlocks(QueuedMeshUpdate *q)
 	data->m_smooth_lighting = m_cache_smooth_lighting;
 	data->m_enable_water_reflections = m_cache_enable_water_reflections;
 	data->m_enable_waving_water = m_cache_enable_waving_water;
+	// ShedCraft (job 484): this update has left the queue, so nothing else
+	// touches its coverings now.
+	data->m_coverings = std::move(q->coverings);
+	data->m_picture_gap = m_cache_picture_gap;
+	data->m_tsrc = m_client->getTextureSource();
 }
 
 /*

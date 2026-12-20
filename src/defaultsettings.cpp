@@ -326,6 +326,7 @@ void set_default_settings()
 	settings->setDefault("anisotropic_filter", "true"); // ShedCraft: on, so detailed textures don't shimmer
 	settings->setDefault("tone_mapping", "false");
 	settings->setDefault("enable_waving_water", "false");
+	settings->setDefault("picture_gap", "0.0125"); // ShedCraft (job 484): 0.2/16, Luanti's own signlike gap is 1/16
 	settings->setDefault("water_wave_height", "1.0");
 	settings->setDefault("water_wave_length", "20.0");
 	settings->setDefault("water_wave_speed", "5.0");

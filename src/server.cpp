@@ -2498,6 +2498,11 @@ void Server::sendMetadataChanged(const std::unordered_set<v3s16> &positions, flo
 {
 	NodeMetadataList meta_updates_list(false);
 	std::ostringstream os(std::ios::binary);
+	// ShedCraft (job 484): metadata that became empty is removed from the
+	// map, and used to be skipped here, so players kept the old values (a
+	// covering taken off stayed drawn, and so did old infotext). Send it as
+	// empty instead.
+	NodeMetadata empty_meta(m_itemdef);
 
 	std::vector<session_t> clients = m_clients.getClientIDs();
 	ClientInterface::AutoLock clientlock(m_clients);
@@ -2516,7 +2521,7 @@ void Server::sendMetadataChanged(const std::unordered_set<v3s16> &positions, flo
 			NodeMetadata *meta = m_env->getMap().getNodeMetadata(pos);
 
 			if (!meta)
-				continue;
+				meta = &empty_meta;
 
 			v3s16 block_pos = getNodeBlockPos(pos);
 			if (!client->isBlockSent(block_pos) ||

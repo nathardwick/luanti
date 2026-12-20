@@ -567,6 +567,7 @@ void MapBlock::deSerializeUncompressed(std::istream &is, u8 version, bool disk)
 	TRACESTREAM(<<"MapBlock::deSerialize "<<getPos()
 			<<": Node metadata"<<std::endl);
 	m_node_metadata.deSerialize(is, m_gamedef->idef());
+	metadataChanged(); // ShedCraft (job 484)
 
 	/*
 		Data that is only on disk
@@ -684,6 +685,7 @@ void MapBlock::deSerialize_pre29(std::istream &is, u8 version, bool disk)
 			content_nodemeta_deserialize_legacy(in_raw,
 				&m_node_metadata, &m_node_timers,
 				m_gamedef->idef());
+		metadataChanged(); // ShedCraft (job 484)
 	} catch(SerializationError &e) {
 		warningstream<<"MapBlock::deSerialize(): Ignoring an error"
 				<<" while deserializing node metadata at ("

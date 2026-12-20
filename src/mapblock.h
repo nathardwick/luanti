@@ -14,6 +14,9 @@
 #include "nodetimer.h"
 #include "modifiedstate.h"
 #include "util/numeric.h" // getContainerPos
+#if CHECK_CLIENT_BUILD()
+#include "client/coverings.h" // CoveringListPtr (ShedCraft, job 484)
+#endif
 
 class Map;
 class IGameDef;
@@ -462,7 +465,22 @@ public:
 
 	// marks the sides which are opaque: 00+Z-Z+Y-Y+X-X
 	u8 solid_sides = 0;
+
+	// ShedCraft (job 484): this block's coverings, read from its node
+	// metadata when a mesh update is queued (mesh_generator_thread.cpp), and
+	// read again only after the metadata changes (metadataChanged()).
+	CoveringListPtr coverings;
+	bool coverings_stale = true;
 #endif
+
+	// ShedCraft (job 484): call whenever m_node_metadata changes, so the
+	// client reads this block's coverings again.
+	void metadataChanged()
+	{
+#if CHECK_CLIENT_BUILD()
+		coverings_stale = true;
+#endif
+	}
 
 private:
 	// see isOrphan()

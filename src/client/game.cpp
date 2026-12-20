@@ -47,6 +47,7 @@
 #include "version.h"
 #include "script/scripting_client.h"
 #include "hud.h"
+#include "client/coverings.h" // ShedCraft (job 484)
 #include <AnimatedMeshSceneNode.h>
 #include <ICameraSceneNode.h>
 #include "util/tracy_wrapper.h"
@@ -2902,6 +2903,21 @@ PointedThing Game::updatePointedThing(
 			n.getNeighbors(result.node_undersurface, &map));
 
 		f32 d = 0.002f * BS;
+		// ShedCraft (job 484): coverings stand off the node's faces and would
+		// hide the box, so it goes just outside the furthest one.
+		if (NodeMetadata *meta = map.getNodeMetadata(result.node_undersurface)) {
+			const std::string &text = meta->getString(COVERINGS_META_KEY);
+			if (!text.empty()) {
+				static thread_local const f32 picture_gap =
+					g_settings->getFloat("picture_gap", 0.0f, 0.5f);
+				u8 on_face[6] = {};
+				u8 most = 0;
+				for (const CoveringLine &line : parse_coverings(text))
+					most = std::max(most, ++on_face[line.face]);
+				most = std::min<u8>(most, COVERINGS_MAX_PER_FACE);
+				d += picture_gap * most * BS;
+			}
+		}
 		for (aabb3f box : boxes) {
 			box.MinEdge -= v3f(d, d, d);
 			box.MaxEdge += v3f(d, d, d);

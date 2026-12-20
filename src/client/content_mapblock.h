@@ -6,9 +6,12 @@
 
 #include "nodedef.h"
 #include "tile.h"
+#include <unordered_map>
 
 struct MeshMakeData;
 struct MeshCollector;
+
+struct CoveringFace; // ShedCraft (job 484), client/coverings.h
 
 struct LightPair {
 	u8 lightDay;
@@ -56,6 +59,11 @@ private:
 	const NodeDefManager *const nodedef;
 
 	const v3s16 blockpos_nodes;
+
+	// ShedCraft (job 484): faces with an opaque covering over the whole of
+	// them (key covering_face_key), and the layer of the nearest such
+	// covering. The face, and lines nearer it than that, aren't drawn.
+	std::unordered_map<u64, u8> covered_faces;
 
 // current node
 	struct {
@@ -172,4 +180,9 @@ private:
 // common
 	void errorUnknownDrawtype();
 	void drawNode();
+
+// ShedCraft (job 484): coverings, pictures drawn just off a node's face
+	void findCoveredFaces();
+	void drawCoverings();
+	void drawCovering(const CoveringFace &c);
 };

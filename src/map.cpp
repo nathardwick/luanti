@@ -526,6 +526,7 @@ bool Map::setNodeMetadata(v3s16 p, NodeMetadata *meta)
 				<<std::endl;
 		return false;
 	}
+	block->metadataChanged(); // ShedCraft (job 484)
 	if (auto old = block->m_node_metadata.set(p_rel, meta)) {
 		// Delete it later since we can't guarantee that the instance is not
 		// in use anymore at this point. (FIXME: seems like a hack?)
@@ -545,6 +546,7 @@ void Map::removeNodeMetadata(v3s16 p)
 				<<std::endl;
 		return;
 	}
+	block->metadataChanged(); // ShedCraft (job 484)
 	if (auto old = block->m_node_metadata.remove(p_rel)) // same here
 		m_metadata_trash.emplace_back(std::move(old));
 }
