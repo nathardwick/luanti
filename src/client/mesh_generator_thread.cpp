@@ -139,8 +139,14 @@ void QueuedMeshUpdate::collectCoverings(Client *client, u16 cell_size)
 	coverings.clear();
 	const v3s16 p_max = p + v3s16(cell_size);
 	for (MapBlock *block : map_blocks) {
-		// Only blocks in this mesh cell, not the margin around it.
-		if (!block || !(block->getPos() >= p && block->getPos() < p_max))
+		// Only blocks in this mesh cell, not the margin around it. (Each
+		// axis on its own: v3s16's < and >= compare in sort order, which
+		// let some margin blocks in, so their coverings were drawn twice.)
+		if (!block)
+			continue;
+		const v3s16 bp = block->getPos();
+		if (bp.X < p.X || bp.Y < p.Y || bp.Z < p.Z ||
+				bp.X >= p_max.X || bp.Y >= p_max.Y || bp.Z >= p_max.Z)
 			continue;
 		if (block->coverings_stale) {
 			block->coverings = read_block_coverings(client, block);
