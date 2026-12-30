@@ -593,7 +593,15 @@ bool CIrrDeviceSDL::createWindowWithContext()
 	SDL_Flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
 #ifndef _IRR_USE_SDL3_
+#ifdef __APPLE__
+	// ShedCraft: a Mac tries several kinds of window and context before one
+	// works, and each full screen one slid across to a desktop of its own.
+	// So every try is hidden, and only the one that works is shown and made
+	// full screen (at the end of this function).
+	SDL_Flags |= SDL_WINDOW_HIDDEN;
+#else
 	SDL_Flags |= getFullscreenFlag(CreationParams.Fullscreen);
+#endif
 #endif
 	if (Resizable)
 		SDL_Flags |= SDL_WINDOW_RESIZABLE;
@@ -717,6 +725,14 @@ bool CIrrDeviceSDL::createWindowWithContext()
 		SDL_SetWindowPosition(Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 		updateSizeAndScale();
 	}
+
+#if defined(__APPLE__) && !defined(_IRR_USE_SDL3_)
+	SDL_ShowWindow(Window);
+	if (CreationParams.Fullscreen) {
+		SDL_SetWindowFullscreen(Window, getFullscreenFlag(true));
+		updateSizeAndScale();
+	}
+#endif
 
 	return true;
 #endif // !_IRR_EMSCRIPTEN_PLATFORM_
