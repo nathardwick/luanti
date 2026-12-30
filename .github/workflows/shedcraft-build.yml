@@ -200,6 +200,11 @@ jobs:
           merge-multiple: true
           skip-decompress: true
 
+      # The Mac job adds its own zip to the release. If it finished before
+      # this job started, its zip was downloaded too (engine-3), so drop it.
+      - name: Leave the Mac zip to the Mac job
+        run: rm -f files/*-mac-arm64.zip
+
       # Stop with a clear message unless there are exactly the two
       # Windows files, each a plain file.
       - name: Check the files
