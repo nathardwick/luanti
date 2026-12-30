@@ -16,6 +16,7 @@
 #include "modalMenu.h"
 #include "guiHyperText.h"
 #include "guiInventoryList.h"
+#include "guiMap.h" // ShedCraft
 #include "guiScrollBar.h"
 #include "guiTable.h"
 #include "util/string.h"
@@ -29,7 +30,6 @@ class ISimpleTextureSource;
 class Client;
 class GUIHyperText;
 class GUIScrollContainer;
-class GUIMap; // ShedCraft
 class ISoundManager;
 
 enum FormspecFieldType {
@@ -389,9 +389,10 @@ protected:
 	std::vector<std::pair<gui::IGUIElement *, TooltipSpec>> m_tooltip_rects;
 	std::vector<std::pair<FieldSpec, GUIScrollBar *>> m_scrollbars;
 	// ShedCraft: the map[] elements, by name, and each one's view kept
-	// across the form being drawn again (with the start view it was given).
+	// across the form being drawn again (with the start view it was given,
+	// and any drag, zoom or menu under way).
 	std::vector<std::pair<std::string, GUIMap *>> m_maps;
-	struct KeptMapView { std::string start; v2f centre; f32 zoom; };
+	struct KeptMapView { std::string start; v2f centre; f32 zoom; GUIMap::Doing doing; };
 	std::unordered_map<std::string, KeptMapView> m_kept_map_views;
 	GUIMap *getMap(const std::string &name);
 	std::vector<std::pair<FieldSpec, std::vector<std::string>>> m_dropdowns;

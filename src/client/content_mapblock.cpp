@@ -2215,9 +2215,24 @@ void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
 			mix(l[0].lightNight, l[1].lightNight, l[2].lightNight, l[3].lightNight));
 	};
 
-	// Each line on a face stands one picture_gap further off it than the
-	// line below it, so they stack in order without flickering.
-	const f32 out = 0.5f + data->m_picture_gap * (c.layer + 1);
+	// How far off the face. An opaque covering over the whole face of a plain
+	// cube is drawn instead of that face (drawSolidNode leaves the face out),
+	// so it goes exactly where the face was: flush, with no strip to see
+	// through at its edges. Other nodes keep their own face, so theirs needs
+	// the gap.
+	int on_top = c.layer + 1; // how many lines up from what's flush
+	const NodeDrawType drawtype = nodedef->get(n).drawtype;
+	if (drawtype == NDT_NORMAL || drawtype == NDT_PLANTLIKE_ROOTED) {
+		auto it = covered_faces.find(covering_face_key(c.pos, line.face));
+		if (it != covered_faces.end())
+			on_top = c.layer - it->second;
+	}
+	// The first line above that stands one picture_gap off it. Each one after
+	// adds only a small part of that, so marks over marks don't build up into
+	// a lump, but still draw in order.
+	f32 out = 0.5f;
+	if (on_top > 0)
+		out += data->m_picture_gap * (1.0f + COVERINGS_STACK_STEP * (on_top - 1));
 	const v3f centre = intToFloat(c.pos - blockpos_nodes, BS) + normal * (out * BS);
 	const v3f rightf(right.X, right.Y, right.Z), upf(up.X, up.Y, up.Z);
 

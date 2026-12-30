@@ -38,7 +38,7 @@ public:
 	// Where the view is: the block at the middle, and pixels per block.
 	void setView(v2f centre, f32 zoom);
 	v2f getCentre() const { return m_centre; }
-	f32 getZoom() const { return m_zoom_target; }
+	f32 getZoom() const { return m_zoom; } // as drawn now, mid-glide or not
 	void setZoomRange(f32 most_out, f32 most_in);
 
 	// How bright the day is, 0 (night) to 1 (day). Tiles with a light
@@ -66,6 +66,29 @@ public:
 
 	// Where the pointer is, for a map just made (it has had no mouse event).
 	void setPointer(v2s32 pointer);
+
+	// What the player is in the middle of: a drag, a box, a zoom still
+	// gliding, an open menu. The form is drawn again whenever new tiles
+	// arrive, which makes a new map, so this is handed on to it. Without it a
+	// drag stopped dead each time (found on Thanks's PC, 30 December 2026).
+	struct Doing {
+		bool left_down = false;
+		bool dragging = false;
+		bool right_down = false;
+		bool boxing = false;
+		v2s32 press_at;
+		v2f press_centre;
+		f32 zoom_target = 1.0f;
+		v2f anchor_screen;
+		v2f anchor_block;
+		bool view_changed = false;
+		u64 wheel_ms = 0;
+		bool menu_open = false;
+		v2s32 menu_block;
+		core::rect<s32> menu_rect;
+	};
+	const Doing &getDoing() const { return m_doing; }
+	void setDoing(const Doing &doing) { m_doing = doing; }
 
 	virtual void draw() override;
 	virtual bool OnEvent(const SEvent &event) override;
@@ -106,30 +129,18 @@ private:
 
 	v2f m_centre;
 	f32 m_zoom = 1.0f;           // what's drawn now
-	f32 m_zoom_target = 1.0f;    // where the glide is going
 	f32 m_zoom_most_out = 0.125f;
 	f32 m_zoom_most_in = 50.0f;
-	v2f m_anchor_screen;          // the zoom glides round this point
-	v2f m_anchor_block;
 	f32 m_daylight = 1.0f;
 	u64 m_last_draw_ms = 0;
 
-	// The pointer, and what the buttons are doing.
+	// The drag, box, zoom or menu under way. zoom_target is where the zoom
+	// glide is going, round the anchor.
+	Doing m_doing;
+
+	// The pointer.
 	v2s32 m_pointer;
 	bool m_pointer_inside = false;
 	u64 m_pointer_still_since = 0;
 	v2s32 m_hover_sent = v2s32(S32_MAX, S32_MAX);
-	bool m_left_down = false;
-	bool m_dragging = false;
-	bool m_right_down = false;
-	bool m_boxing = false;
-	v2s32 m_press_at;
-	v2f m_press_centre;
-	bool m_view_changed = false;
-	u64 m_wheel_ms = 0;
-
-	// The open right-click menu, if any.
-	bool m_menu_open = false;
-	v2s32 m_menu_block;
-	core::rect<s32> m_menu_rect;
 };

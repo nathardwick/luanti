@@ -3145,13 +3145,19 @@ void GUIFormSpecMenu::parseMap(parserData *data, const std::string &element)
 	auto kept = m_kept_map_views.find(name);
 	if (kept != m_kept_map_views.end() && kept->second.start == start) {
 		e->setView(kept->second.centre, kept->second.zoom);
+		e->setDoing(kept->second.doing);
 	} else {
 		e->setView(v2f(stof(v_centre[0]), stof(v_centre[1])),
 				parts[4].empty() ? 1.0f : stof(parts[4]));
-		m_kept_map_views[name] = KeptMapView{start, e->getCentre(), e->getZoom()};
+		m_kept_map_views[name] = KeptMapView{start, e->getCentre(), e->getZoom(), e->getDoing()};
 	}
 
 	e->setPointer(m_pointer);
+
+	// The focused element gets the mouse's moves and its let go, so a drag
+	// carries on in the map drawn again only if it has the focus back.
+	if (spec.fname == m_focused_element)
+		Environment->setFocus(e);
 
 	s32 fid = spec.fid;
 	e->setOnEvent([this, fid]() {
@@ -3421,6 +3427,7 @@ void GUIFormSpecMenu::regenerateGui(v2u32 screensize)
 		if (kept != m_kept_map_views.end()) {
 			kept->second.centre = map_it.second->getCentre();
 			kept->second.zoom = map_it.second->getZoom();
+			kept->second.doing = map_it.second->getDoing();
 		}
 	}
 

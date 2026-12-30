@@ -2915,7 +2915,8 @@ PointedThing Game::updatePointedThing(
 				for (const CoveringLine &line : parse_coverings(text))
 					most = std::max(most, ++on_face[line.face]);
 				most = std::min<u8>(most, COVERINGS_MAX_PER_FACE);
-				d += picture_gap * most * BS;
+				if (most > 0)
+					d += picture_gap * (1.0f + COVERINGS_STACK_STEP * (most - 1)) * BS;
 			}
 		}
 		for (aabb3f box : boxes) {

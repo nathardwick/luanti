@@ -2944,7 +2944,7 @@ Coverings
 
 ShedCraft engine 3 only (not in Luanti).
 
-A covering is a picture drawn just off one face of a node, such as wallpaper,
+A covering is a picture drawn on one face of a node, such as wallpaper,
 a carpet, a stain or graffiti. It is not a node: it takes no space, adds no
 node types, and can't be pointed at (the face it's on is pointed at instead).
 The engine only draws coverings; what goes where is up to the game.
@@ -2978,10 +2978,18 @@ A line that can't be read is skipped, and the client's log says why.
 
 Coverings are drawn like the face they are on: not at all where an opaque
 node hides the face, lit like the face (smooth lighting too), seen from the
-front only, and with see-through parts of the picture clipped. They are drawn
-`picture_gap` nodes off the face (a client setting, default 0.0125, which is
-0.2/16), the closest that doesn't flicker; signlike nodes use the same
-distance. Changing `coverings` redraws the node at once, and metadata that
+front only, and with see-through parts of the picture clipped.
+
+On a plain cube, a covering with no see-through pixels over the whole face is
+drawn instead of the face, exactly where the face was, so it is flush. Any
+other covering (a picture with see-through pixels, a `part=`, a line on top of
+another, or one on a node that isn't a plain cube) is drawn `picture_gap` nodes
+off what is under it (a client setting, default 0.0125, which is 0.2/16), the
+closest that doesn't flicker; signlike nodes use the same distance. Each line
+on top of that adds only a quarter of `picture_gap`, so marks over marks look
+flat.
+
+Changing `coverings` redraws the node at once, and metadata that
 becomes empty is sent to players (in Luanti it isn't, so a removed covering
 would stay drawn).
 

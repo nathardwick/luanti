@@ -4,7 +4,7 @@
 /*
 	ShedCraft (job 484): coverings.
 
-	A covering is a picture drawn just off one face of a node, read from the
+	A covering is a picture drawn on one face of a node, read from the
 	node's metadata. It takes no space and is not a node, so wallpaper,
 	flooring, marks and graffiti need no node types of their own. The engine
 	only draws them: every rule about which covering goes where is the game's.
@@ -31,9 +31,14 @@
 // The node metadata key that holds the covering lines.
 extern const char *const COVERINGS_META_KEY;
 
-// Lines past this many on one face are not drawn (each one stands a little
-// further off the face than the one before it).
+// Lines past this many on one face are not drawn.
 constexpr int COVERINGS_MAX_PER_FACE = 4;
+
+// How far each line past the first stands off the one under it, as a share of
+// picture_gap. Small, so marks over marks look flat, not built up. A quarter
+// drew the same as a whole gap 60 and 100 blocks away, straight on and at 45
+// degrees; a tenth flickered.
+constexpr f32 COVERINGS_STACK_STEP = 0.25f;
 
 // One covering line as written in the metadata.
 struct CoveringLine

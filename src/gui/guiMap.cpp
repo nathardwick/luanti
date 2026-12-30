@@ -55,8 +55,8 @@ GUIMap::GUIMap(gui::IGUIEnvironment *env, gui::IGUIElement *parent, s32 id,
 void GUIMap::setView(v2f centre, f32 zoom)
 {
 	m_centre = centre;
-	m_zoom_target = rangelim(zoom, m_zoom_most_out, m_zoom_most_in);
-	m_zoom = m_zoom_target;
+	m_doing.zoom_target = rangelim(zoom, m_zoom_most_out, m_zoom_most_in);
+	m_zoom = m_doing.zoom_target;
 }
 
 void GUIMap::setZoomRange(f32 most_out, f32 most_in)
@@ -65,7 +65,7 @@ void GUIMap::setZoomRange(f32 most_out, f32 most_in)
 		m_zoom_most_out = most_out;
 		m_zoom_most_in = most_in;
 	}
-	setView(m_centre, m_zoom_target);
+	setView(m_centre, m_doing.zoom_target);
 }
 
 void GUIMap::addTile(v2f corner, f32 size, video::ITexture *texture,
@@ -137,26 +137,26 @@ v2s32 GUIMap::blockAt(v2s32 screen) const
 
 void GUIMap::zoomBy(f32 factor, v2f anchor)
 {
-	m_zoom_target = rangelim(m_zoom_target * factor, m_zoom_most_out, m_zoom_most_in);
-	m_anchor_screen = anchor;
-	m_anchor_block = toBlock(anchor);
-	m_wheel_ms = porting::getTimeMs();
-	m_view_changed = true;
+	m_doing.zoom_target = rangelim(m_doing.zoom_target * factor, m_zoom_most_out, m_zoom_most_in);
+	m_doing.anchor_screen = anchor;
+	m_doing.anchor_block = toBlock(anchor);
+	m_doing.wheel_ms = porting::getTimeMs();
+	m_doing.view_changed = true;
 }
 
 // Moves the drawn zoom towards the wheel's target, keeping the block under
 // the anchor (the pointer when the wheel turned) where it is on screen.
 void GUIMap::glide(f32 dtime)
 {
-	if (m_zoom == m_zoom_target)
+	if (m_zoom == m_doing.zoom_target)
 		return;
 	f32 share = std::min(1.0f, dtime * GLIDE_SPEED);
-	m_zoom = m_zoom * std::pow(m_zoom_target / m_zoom, share);
-	if (std::fabs(m_zoom / m_zoom_target - 1.0f) < 0.002f)
-		m_zoom = m_zoom_target;
+	m_zoom = m_zoom * std::pow(m_doing.zoom_target / m_zoom, share);
+	if (std::fabs(m_zoom / m_doing.zoom_target - 1.0f) < 0.002f)
+		m_zoom = m_doing.zoom_target;
 	v2f middle(AbsoluteRect.getCenter().X, AbsoluteRect.getCenter().Y);
-	m_centre.X = m_anchor_block.X - (m_anchor_screen.X - middle.X) / m_zoom;
-	m_centre.Y = m_anchor_block.Y + (m_anchor_screen.Y - middle.Y) / m_zoom;
+	m_centre.X = m_doing.anchor_block.X - (m_doing.anchor_screen.X - middle.X) / m_zoom;
+	m_centre.Y = m_doing.anchor_block.Y + (m_doing.anchor_screen.Y - middle.Y) / m_zoom;
 }
 
 // Draws part of a picture into an upright box on screen, cut to clip, with
@@ -234,7 +234,7 @@ void GUIMap::draw()
 	}
 
 	// A pale square on the block under the pointer, when zoomed in.
-	if (m_pointer_inside && !m_menu_open && m_zoom >= POINTER_SQUARE_ZOOM) {
+	if (m_pointer_inside && !m_doing.menu_open && m_zoom >= POINTER_SQUARE_ZOOM) {
 		v2s32 block = blockAt(m_pointer);
 		v2f a = toScreen(v2f(block.X, block.Y + 1));
 		v2f b = toScreen(v2f(block.X + 1, block.Y));
@@ -243,8 +243,8 @@ void GUIMap::draw()
 	}
 
 	// The box being drawn with the right button.
-	if (m_boxing) {
-		core::rect<s32> box(m_press_at, m_pointer);
+	if (m_doing.boxing) {
+		core::rect<s32> box(m_doing.press_at, m_pointer);
 		box.repair();
 		driver->draw2DRectangle(video::SColor(60, 255, 255, 255), box, &clip);
 		drawOutline(driver, box, video::SColor(200, 255, 255, 255));
@@ -281,7 +281,7 @@ void GUIMap::draw()
 
 	// The tooltip of the marker under the pointer (the top one, drawn last),
 	// just below and right of the pointer.
-	if (font && m_pointer_inside && !m_menu_open && !m_left_down) {
+	if (font && m_pointer_inside && !m_doing.menu_open && !m_doing.left_down) {
 		const Marker *under = nullptr;
 		for (const Marker &m : m_markers) {
 			v2f at = toScreen(v2f(m.pos.X + 0.5f, m.pos.Y + 0.5f));
@@ -326,18 +326,18 @@ void GUIMap::draw()
 				video::SColor(255, 255, 255, 255), false, false, &clip);
 	}
 
-	if (m_menu_open)
+	if (m_doing.menu_open)
 		drawMenu();
 
 	// Send the view once the wheel has been still a moment.
-	if (m_view_changed && !m_left_down && m_zoom == m_zoom_target &&
-			now - m_wheel_ms >= WHEEL_SETTLE_MS) {
-		m_view_changed = false;
-		send("VIEW:" + ftos(m_centre.X) + "," + ftos(m_centre.Y) + "," + ftos(m_zoom_target));
+	if (m_doing.view_changed && !m_doing.left_down && m_zoom == m_doing.zoom_target &&
+			now - m_doing.wheel_ms >= WHEEL_SETTLE_MS) {
+		m_doing.view_changed = false;
+		send("VIEW:" + ftos(m_centre.X) + "," + ftos(m_centre.Y) + "," + ftos(m_doing.zoom_target));
 	}
 
 	// Send the block the pointer rests on.
-	if (m_pointer_inside && !m_left_down && !m_right_down && !m_menu_open &&
+	if (m_pointer_inside && !m_doing.left_down && !m_doing.right_down && !m_doing.menu_open &&
 			now - m_pointer_still_since >= HOVER_REST_MS) {
 		v2s32 block = blockAt(m_pointer);
 		if (block != m_hover_sent) {
@@ -359,31 +359,31 @@ void GUIMap::drawMenu()
 		return;
 
 	// The chosen block, marked.
-	v2f a = toScreen(v2f(m_menu_block.X, m_menu_block.Y + 1));
-	v2f b = toScreen(v2f(m_menu_block.X + 1, m_menu_block.Y));
+	v2f a = toScreen(v2f(m_doing.menu_block.X, m_doing.menu_block.Y + 1));
+	v2f b = toScreen(v2f(m_doing.menu_block.X + 1, m_doing.menu_block.Y));
 	driver->draw2DRectangle(video::SColor(150, 255, 160, 160),
 			core::rect<s32>(a.X, a.Y, b.X, b.Y), &AbsoluteClippingRect);
 
-	std::wstring title = utf8_to_wide("X: " + itos(m_menu_block.X) + "  Z: " + itos(m_menu_block.Y));
+	std::wstring title = utf8_to_wide("X: " + itos(m_doing.menu_block.X) + "  Z: " + itos(m_doing.menu_block.Y));
 	s32 line = font->getDimension(L"Xg").Height + 6;
 	u32 width = font->getDimension(title.c_str()).Width;
 	for (const std::wstring &item : m_menu_items)
 		width = std::max(width, font->getDimension(item.c_str()).Width);
 	width += 16;
 
-	driver->draw2DRectangle(video::SColor(230, 20, 20, 24), m_menu_rect);
-	drawOutline(driver, m_menu_rect, video::SColor(255, 255, 255, 255));
+	driver->draw2DRectangle(video::SColor(230, 20, 20, 24), m_doing.menu_rect);
+	drawOutline(driver, m_doing.menu_rect, video::SColor(255, 255, 255, 255));
 
-	s32 x = m_menu_rect.UpperLeftCorner.X;
-	s32 y = m_menu_rect.UpperLeftCorner.Y;
+	s32 x = m_doing.menu_rect.UpperLeftCorner.X;
+	s32 y = m_doing.menu_rect.UpperLeftCorner.Y;
 	driver->draw2DRectangle(video::SColor(255, 90, 90, 96),
-			core::rect<s32>(x, y, m_menu_rect.LowerRightCorner.X, y + line));
+			core::rect<s32>(x, y, m_doing.menu_rect.LowerRightCorner.X, y + line));
 	font->draw(title.c_str(), core::rect<s32>(x, y + 3, x + width, y + line),
 			video::SColor(255, 255, 255, 255), true, false);
 	s32 hovered = menuItemAt(m_pointer);
 	for (size_t i = 0; i < m_menu_items.size(); i++) {
 		s32 top = y + line * (i + 1);
-		core::rect<s32> row(x, top, m_menu_rect.LowerRightCorner.X, top + line);
+		core::rect<s32> row(x, top, m_doing.menu_rect.LowerRightCorner.X, top + line);
 		if ((s32)i == hovered)
 			driver->draw2DRectangle(video::SColor(255, 60, 60, 70), row);
 		font->draw(m_menu_items[i].c_str(), core::rect<s32>(x, top + 3, x + width, top + line),
@@ -393,11 +393,11 @@ void GUIMap::drawMenu()
 
 s32 GUIMap::menuItemAt(v2s32 pos) const
 {
-	if (!m_menu_open || !m_menu_rect.isPointInside(pos))
+	if (!m_doing.menu_open || !m_doing.menu_rect.isPointInside(pos))
 		return -1;
 	gui::IGUIFont *font = g_fontengine->getFont();
 	s32 line = font->getDimension(L"Xg").Height + 6;
-	s32 row = (pos.Y - m_menu_rect.UpperLeftCorner.Y) / line - 1;
+	s32 row = (pos.Y - m_doing.menu_rect.UpperLeftCorner.Y) / line - 1;
 	if (row < 0 || row >= (s32)m_menu_items.size())
 		return -1;
 	return row;
@@ -415,86 +415,86 @@ bool GUIMap::OnEvent(const SEvent &event)
 
 		switch (mouse.Event) {
 		case EMIE_MOUSE_WHEEL: {
-			if (m_menu_open)
+			if (m_doing.menu_open)
 				return true;
 			f32 step = mouse.Control ? WHEEL_STEP_FINE : WHEEL_STEP;
 			zoomBy(mouse.Wheel > 0 ? step : 1.0f / step, v2f(pos.X, pos.Y));
 			return true;
 		}
 		case EMIE_LMOUSE_PRESSED_DOWN:
-			if (m_menu_open) {
+			if (m_doing.menu_open) {
 				s32 item = menuItemAt(pos);
-				m_menu_open = false;
+				m_doing.menu_open = false;
 				// Count the block under the pointer as already sent, so no
 				// HOVER follows the menu's answer. "Go there" closes the
 				// GUI screen, and a HOVER sent after that makes the server
 				// warn about a GUI screen it hasn't sent.
 				m_hover_sent = blockAt(pos);
 				if (item >= 0)
-					send("MENU:" + itos(item + 1) + "," + itos(m_menu_block.X) + "," +
-							itos(m_menu_block.Y));
+					send("MENU:" + itos(item + 1) + "," + itos(m_doing.menu_block.X) + "," +
+							itos(m_doing.menu_block.Y));
 				return true;
 			}
 			Environment->setFocus(this);
-			m_left_down = true;
-			m_dragging = false;
-			m_press_at = pos;
-			m_press_centre = m_centre;
+			m_doing.left_down = true;
+			m_doing.dragging = false;
+			m_doing.press_at = pos;
+			m_doing.press_centre = m_centre;
 			// Stop any glide where it is, so the drag starts from what's seen.
-			m_zoom_target = m_zoom;
+			m_doing.zoom_target = m_zoom;
 			return true;
 		case EMIE_MOUSE_MOVED:
-			if (m_left_down) {
-				v2s32 moved = pos - m_press_at;
-				if (!m_dragging && (std::abs(moved.X) > DRAG_START || std::abs(moved.Y) > DRAG_START))
-					m_dragging = true;
-				if (m_dragging) {
-					m_centre.X = m_press_centre.X - moved.X / m_zoom;
-					m_centre.Y = m_press_centre.Y + moved.Y / m_zoom;
+			if (m_doing.left_down) {
+				v2s32 moved = pos - m_doing.press_at;
+				if (!m_doing.dragging && (std::abs(moved.X) > DRAG_START || std::abs(moved.Y) > DRAG_START))
+					m_doing.dragging = true;
+				if (m_doing.dragging) {
+					m_centre.X = m_doing.press_centre.X - moved.X / m_zoom;
+					m_centre.Y = m_doing.press_centre.Y + moved.Y / m_zoom;
 				}
 				return true;
 			}
-			if (m_right_down) {
-				v2s32 moved = pos - m_press_at;
-				if (!m_boxing && (std::abs(moved.X) > DRAG_START || std::abs(moved.Y) > DRAG_START))
-					m_boxing = true;
+			if (m_doing.right_down) {
+				v2s32 moved = pos - m_doing.press_at;
+				if (!m_doing.boxing && (std::abs(moved.X) > DRAG_START || std::abs(moved.Y) > DRAG_START))
+					m_doing.boxing = true;
 				return true;
 			}
 			return m_pointer_inside;
 		case EMIE_LMOUSE_LEFT_UP:
-			if (!m_left_down)
+			if (!m_doing.left_down)
 				break;
-			m_left_down = false;
-			if (m_dragging) {
-				m_dragging = false;
-				m_view_changed = true;
-				m_wheel_ms = 0;
+			m_doing.left_down = false;
+			if (m_doing.dragging) {
+				m_doing.dragging = false;
+				m_doing.view_changed = true;
+				m_doing.wheel_ms = 0;
 			} else {
 				v2s32 block = blockAt(pos);
 				send("CLICK:" + itos(block.X) + "," + itos(block.Y));
 			}
 			return true;
 		case EMIE_RMOUSE_PRESSED_DOWN:
-			m_menu_open = false;
+			m_doing.menu_open = false;
 			Environment->setFocus(this);
-			m_right_down = true;
-			m_boxing = false;
-			m_press_at = pos;
+			m_doing.right_down = true;
+			m_doing.boxing = false;
+			m_doing.press_at = pos;
 			return true;
 		case EMIE_RMOUSE_LEFT_UP: {
-			if (!m_right_down)
+			if (!m_doing.right_down)
 				break;
-			m_right_down = false;
-			if (m_boxing) {
-				m_boxing = false;
-				v2s32 a = blockAt(m_press_at), b = blockAt(pos);
+			m_doing.right_down = false;
+			if (m_doing.boxing) {
+				m_doing.boxing = false;
+				v2s32 a = blockAt(m_doing.press_at), b = blockAt(pos);
 				send("AREA:" + itos(std::min(a.X, b.X)) + "," + itos(std::min(a.Y, b.Y)) + "," +
 						itos(std::max(a.X, b.X)) + "," + itos(std::max(a.Y, b.Y)));
 				return true;
 			}
-			m_menu_block = blockAt(pos);
+			m_doing.menu_block = blockAt(pos);
 			if (m_menu_items.empty()) {
-				send("MENU:0," + itos(m_menu_block.X) + "," + itos(m_menu_block.Y));
+				send("MENU:0," + itos(m_doing.menu_block.X) + "," + itos(m_doing.menu_block.Y));
 				return true;
 			}
 			// Open the menu at the pointer, kept inside the map.
@@ -509,8 +509,8 @@ bool GUIMap::OnEvent(const SEvent &event)
 			s32 y = std::min<s32>(pos.Y, AbsoluteRect.LowerRightCorner.Y - height);
 			x = std::max(x, AbsoluteRect.UpperLeftCorner.X);
 			y = std::max(y, AbsoluteRect.UpperLeftCorner.Y);
-			m_menu_rect = core::rect<s32>(x, y, x + width, y + height);
-			m_menu_open = true;
+			m_doing.menu_rect = core::rect<s32>(x, y, x + width, y + height);
+			m_doing.menu_open = true;
 			return true;
 		}
 		default:
@@ -529,8 +529,8 @@ bool GUIMap::OnEvent(const SEvent &event)
 		}
 		if (move.X != 0.0f || move.Y != 0.0f) {
 			m_centre += move;
-			m_view_changed = true;
-			m_wheel_ms = 0;
+			m_doing.view_changed = true;
+			m_doing.wheel_ms = 0;
 			return true;
 		}
 	}
