@@ -98,7 +98,7 @@ void set_default_settings()
 	// hardware detection for "touch_gui" instead of switching based on the last
 	// input method used.
 	settings->setDefault("touch_gui", bool_to_cstr(has_touch));
-	settings->setDefault("sound_volume", "0.8");
+	settings->setDefault("sound_volume", "1.0"); // ShedCraft: Thanks's
 	settings->setDefault("sound_volume_unfocused", "0.3");
 	settings->setDefault("mute_sound", "false");
 	settings->setDefault("sound_extensions_blacklist", "");
@@ -107,7 +107,7 @@ void set_default_settings()
 	settings->setDefault("mesh_buffer_min_vertices", "300");
 	settings->setDefault("free_move", "false");
 	settings->setDefault("pitch_move", "false");
-	settings->setDefault("fast_move", "false");
+	settings->setDefault("fast_move", "true"); // ShedCraft: Thanks's
 	settings->setDefault("noclip", "false");
 	settings->setDefault("screenshot_path", "screenshots");
 	settings->setDefault("screenshot_format", "png");
@@ -141,7 +141,7 @@ void set_default_settings()
 	settings->setDefault("keymap_dig", "MOUSE_BUTTON_1|GAMEPAD_AXIS_PLUS_5"); // LMB|Gamepad RT
 	settings->setDefault("keymap_place", "MOUSE_BUTTON_3|GAMEPAD_AXIS_PLUS_4"); // RMB|Gamepad LT
 	settings->setDefault("keymap_drop", "SYSTEM_SCANCODE_20|GAMEPAD_BUTTON_12"); // KEY_KEY_Q|D-Pad Down
-	settings->setDefault("keymap_zoom", "SYSTEM_SCANCODE_29|GAMEPAD_BUTTON_11"); // KEY_KEY_Z|D-Pad Up
+	settings->setDefault("keymap_zoom", "SYSTEM_SCANCODE_6|GAMEPAD_BUTTON_11"); // KEY_KEY_C|D-Pad Up (ShedCraft: Thanks's)
 	settings->setDefault("keymap_inventory", "SYSTEM_SCANCODE_8|GAMEPAD_BUTTON_3"); // KEY_KEY_E|Gamepad North (ShedCraft: E, not I)
 	settings->setDefault("keymap_pause", "GAMEPAD_BUTTON_6"); // Gamepad Start
 	settings->setDefault("keymap_aux1", "MOUSE_BUTTON_2|GAMEPAD_BUTTON_2"); // MMB|Gamepad West (ShedCraft: middle click picks a block; E opens the inventory)
@@ -156,26 +156,26 @@ void set_default_settings()
 
 	settings->setDefault("keymap_freemove", "SYSTEM_SCANCODE_14|GAMEPAD_BUTTON_13"); // KEY_KEY_K|D-Pad Left
 	settings->setDefault("keymap_pitchmove", "");
-	settings->setDefault("keymap_fastmove", "SYSTEM_SCANCODE_13"); // KEY_KEY_J
+	settings->setDefault("keymap_fastmove", "SYSTEM_SCANCODE_228"); // Right Ctrl (ShedCraft: Thanks's)
 	settings->setDefault("keymap_noclip", "SYSTEM_SCANCODE_11"); // KEY_KEY_H
 	settings->setDefault("keymap_hotbar_next", "SYSTEM_SCANCODE_17|GAMEPAD_BUTTON_10"); // KEY_KEY_N|Gamepad RB
 	settings->setDefault("keymap_hotbar_previous", "SYSTEM_SCANCODE_5|GAMEPAD_BUTTON_9"); // KEY_KEY_B|Gamepad LB
-	settings->setDefault("keymap_mute", ""); // ShedCraft: none, because M opens the game's map
+	settings->setDefault("keymap_mute", "SYSTEM_SCANCODE_18"); // KEY_KEY_O (ShedCraft: Thanks's)
 	settings->setDefault("keymap_increase_volume", "");
 	settings->setDefault("keymap_decrease_volume", "");
 	settings->setDefault("keymap_cinematic", "");
 	settings->setDefault("keymap_toggle_block_bounds", "");
 	settings->setDefault("keymap_toggle_hud", "SYSTEM_SCANCODE_58"); // KEY_F1
 	settings->setDefault("keymap_toggle_chat", "SYSTEM_SCANCODE_59"); // KEY_F2
-	settings->setDefault("keymap_toggle_fog", "SYSTEM_SCANCODE_60"); // KEY_F3
+	settings->setDefault("keymap_toggle_fog", "SYSTEM_SCANCODE_15"); // KEY_KEY_L (ShedCraft: Thanks's)
 #ifndef NDEBUG
 	settings->setDefault("keymap_toggle_update_camera", "SYSTEM_SCANCODE_61"); // KEY_F4
 #else
 	settings->setDefault("keymap_toggle_update_camera", "");
 #endif
-	settings->setDefault("keymap_toggle_debug", "SYSTEM_SCANCODE_62"); // KEY_F5
+	settings->setDefault("keymap_toggle_debug", "SYSTEM_SCANCODE_60"); // KEY_F3 (ShedCraft: Thanks's)
 	settings->setDefault("keymap_toggle_profiler", "SYSTEM_SCANCODE_63"); // KEY_F6
-	settings->setDefault("keymap_camera_mode", "SYSTEM_SCANCODE_6"); // KEY_KEY_C
+	settings->setDefault("keymap_camera_mode", "SYSTEM_SCANCODE_62"); // KEY_F5 (ShedCraft: Thanks's)
 	settings->setDefault("keymap_camera_yaw_left", "GAMEPAD_AXIS_MINUS_2"); // Right Joystick
 	settings->setDefault("keymap_camera_yaw_right", "GAMEPAD_AXIS_PLUS_2"); // Right Joystick
 	settings->setDefault("keymap_camera_pitch_up", "GAMEPAD_AXIS_MINUS_3"); // Right Joystick
@@ -249,20 +249,21 @@ void set_default_settings()
 	settings->setDefault("3d_mode", "none");
 	settings->setDefault("3d_paralax_strength", "0.025");
 	settings->setDefault("tooltip_show_delay", "400");
-	settings->setDefault("tooltip_append_itemname", "false");
-	settings->setDefault("fps_max", "60");
+	settings->setDefault("show_advanced", "true"); // ShedCraft: Thanks's
+	settings->setDefault("tooltip_append_itemname", "true"); // ShedCraft: Thanks's
+	settings->setDefault("fps_max", "100"); // ShedCraft: Thanks's
 	settings->setDefault("fps_max_unfocused", "10");
-	settings->setDefault("viewing_range", "200");
+	settings->setDefault("viewing_range", "240"); // ShedCraft: Thanks's
 	settings->setDefault("client_mesh_chunk", "2");
 	settings->setDefault("screen_w", "1024");
 	settings->setDefault("screen_h", "600");
 	settings->setDefault("window_maximized", "false");
 	settings->setDefault("autosave_screensize", "true");
-	settings->setDefault("fullscreen", bool_to_cstr(has_touch));
-	settings->setDefault("vsync", "false");
-	settings->setDefault("fov", "72");
+	settings->setDefault("fullscreen", "true"); // ShedCraft: Thanks's
+	settings->setDefault("vsync", "true"); // ShedCraft: Thanks's
+	settings->setDefault("fov", "80"); // ShedCraft: Thanks's
 	settings->setDefault("leaves_style", "fancy");
-	settings->setDefault("connected_glass", "false");
+	settings->setDefault("connected_glass", "true"); // ShedCraft: Thanks's
 	settings->setDefault("smooth_lighting", "true");
 	settings->setDefault("performance_tradeoffs", "false");
 	settings->setDefault("array_texture_max", "65535");
@@ -281,23 +282,23 @@ void set_default_settings()
 	settings->setDefault("view_bobbing_amount", "1.0");
 	settings->setDefault("enable_dig_particles", "true");
 	settings->setDefault("enable_3d_clouds", "true");
-	settings->setDefault("soft_clouds", "false");
+	settings->setDefault("soft_clouds", "true"); // ShedCraft: Thanks's
 	settings->setDefault("cloud_radius", "12");
 	settings->setDefault("menu_clouds", "true");
 	settings->setDefault("menu_theme", "light");
 	settings->setDefault("translucent_liquids", "true");
-	settings->setDefault("console_height", "0.6");
+	settings->setDefault("console_height", "1.0"); // ShedCraft: Thanks's
 	settings->setDefault("console_color", "(0,0,0)");
 	settings->setDefault("console_alpha", "200");
 	settings->setDefault("formspec_fullscreen_bg_color", "(0,0,0)");
 	settings->setDefault("formspec_fullscreen_bg_opacity", "140");
 	settings->setDefault("selectionbox_color", "(0,0,0)");
 	settings->setDefault("selectionbox_width", "2");
-	settings->setDefault("node_highlighting", "box");
+	settings->setDefault("node_highlighting", "none"); // ShedCraft: Thanks's
 	settings->setDefault("crosshair_color", "(255,255,255)");
 	settings->setDefault("crosshair_alpha", "255");
 	settings->setDefault("recent_chat_messages", "6");
-	settings->setDefault("hud_scaling", "1.0");
+	settings->setDefault("hud_scaling", "2.0"); // ShedCraft: Thanks's
 	settings->setDefault("gui_scaling", "1.0");
 	settings->setDefault("gui_scaling_filter", "false");
 	settings->setDefault("smooth_scrolling", "true");
@@ -312,7 +313,7 @@ void set_default_settings()
 	settings->setDefault("transparency_sorting_distance", "16");
 
 	settings->setDefault("enable_minimap", "true");
-	settings->setDefault("minimap_shape_round", "true");
+	settings->setDefault("minimap_shape_round", "false"); // ShedCraft: Thanks's
 	settings->setDefault("minimap_double_scan_height", "true");
 
 	// Effects
@@ -322,7 +323,7 @@ void set_default_settings()
 	settings->setDefault("inventory_items_animations", "false");
 	settings->setDefault("mip_map", "true"); // ShedCraft: on, so detailed textures don't shimmer
 	settings->setDefault("bilinear_filter", "false");
-	settings->setDefault("trilinear_filter", "true"); // ShedCraft: on, so detailed textures don't shimmer
+	settings->setDefault("trilinear_filter", "false"); // ShedCraft: off, Thanks's (mip_map and anisotropic_filter stay on)
 	settings->setDefault("anisotropic_filter", "true"); // ShedCraft: on, so detailed textures don't shimmer
 	settings->setDefault("tone_mapping", "false");
 	settings->setDefault("enable_waving_water", "false");
@@ -330,12 +331,12 @@ void set_default_settings()
 	settings->setDefault("water_wave_height", "1.0");
 	settings->setDefault("water_wave_length", "20.0");
 	settings->setDefault("water_wave_speed", "5.0");
-	settings->setDefault("enable_waving_leaves", "false");
-	settings->setDefault("enable_waving_plants", "false");
+	settings->setDefault("enable_waving_leaves", "true"); // ShedCraft: Thanks's
+	settings->setDefault("enable_waving_plants", "true"); // ShedCraft: Thanks's
 	settings->setDefault("exposure_compensation", "0.0");
 	settings->setDefault("enable_auto_exposure", "false");
 	settings->setDefault("debanding", "true");
-	settings->setDefault("antialiasing", "none");
+	settings->setDefault("antialiasing", "ssaa"); // ShedCraft: Thanks's
 	settings->setDefault("fxaa", "false");
 	settings->setDefault("enable_bloom", "false");
 	settings->setDefault("enable_bloom_debug", "false");
@@ -344,7 +345,7 @@ void set_default_settings()
 	settings->setDefault("enable_translucent_foliage", "false");
 
 	// Effects Shadows
-	settings->setDefault("enable_dynamic_shadows", "false");
+	settings->setDefault("enable_dynamic_shadows", "true"); // ShedCraft: Thanks's
 	settings->setDefault("shadow_strength_gamma", "1.0");
 	settings->setDefault("shadow_poisson_filter", "true");
 	settings->setDefault("shadow_update_frames", "16");
@@ -353,9 +354,9 @@ void set_default_settings()
 #ifndef __ANDROID__
 	// equivalent to "Medium" preset
 	// see "shadows_component.lua"
-	settings->setDefault("shadow_map_max_distance", "140.0");
-	settings->setDefault("shadow_map_texture_size", "2048");
-	settings->setDefault("shadow_filters", "1");
+	settings->setDefault("shadow_map_max_distance", "210.0"); // ShedCraft: Thanks's
+	settings->setDefault("shadow_map_texture_size", "4096"); // ShedCraft: Thanks's
+	settings->setDefault("shadow_filters", "2"); // ShedCraft: Thanks's
 #else
 	// equivalent to "Low" preset
 	settings->setDefault("shadow_map_max_distance", "93.0");
@@ -363,20 +364,20 @@ void set_default_settings()
 	settings->setDefault("shadow_filters", "0");
 #endif
 	settings->setDefault("shadow_map_texture_32bit", "true");
-	settings->setDefault("shadow_map_color", "false");
+	settings->setDefault("shadow_map_color", "true"); // ShedCraft: Thanks's
 
 	// Input
 	settings->setDefault("invert_mouse", "false");
 	settings->setDefault("enable_hotbar_mouse_wheel", "true");
 	settings->setDefault("invert_hotbar_mouse_wheel", "false");
-	settings->setDefault("mouse_sensitivity", "0.2");
+	settings->setDefault("mouse_sensitivity", "0.07"); // ShedCraft: Thanks's
 	settings->setDefault("keyboard_camera_speed", "170.0");
 	settings->setDefault("repeat_place_time", "0.25");
 	settings->setDefault("repeat_dig_time", "0.0");
 	settings->setDefault("safe_dig_and_place", "false");
 	settings->setDefault("random_input", "false");
 	settings->setDefault("aux1_descends", "false");
-	settings->setDefault("doubletap_jump", "false");
+	settings->setDefault("doubletap_jump", "true"); // ShedCraft: Thanks's
 	settings->setDefault("always_fly_fast", "true");
 	settings->setDefault("toggle_sneak_key", "false");
 	settings->setDefault("toggle_aux1_key", "false");
@@ -409,9 +410,9 @@ void set_default_settings()
 	settings->setDefault("fallback_font_path", porting::getDataPath("fonts" DIR_DELIM "DroidSansFallbackFull.ttf"));
 
 	std::string font_size_str = std::to_string(TTF_DEFAULT_FONT_SIZE);
-	settings->setDefault("font_size", font_size_str);
+	settings->setDefault("font_size", "20"); // ShedCraft: Thanks's
 	settings->setDefault("mono_font_size", font_size_str);
-	settings->setDefault("chat_font_size", "0"); // Default "font_size"
+	settings->setDefault("chat_font_size", "25"); // ShedCraft: Thanks's
 
 	// ContentDB
 	settings->setDefault("contentdb_url", "https://content.luanti.org");
