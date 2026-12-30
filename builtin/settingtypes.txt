@@ -214,7 +214,7 @@ keymap_freemove (Toggle fly) key SYSTEM_SCANCODE_14|GAMEPAD_BUTTON_13
 
 keymap_pitchmove (Toggle pitchmove) key
 
-keymap_fastmove (Toggle fast) key SYSTEM_SCANCODE_228
+keymap_fastmove (Toggle fast) key SYSTEM_SCANCODE_15
 
 keymap_noclip (Toggle noclip) key SYSTEM_SCANCODE_11
 
@@ -253,7 +253,7 @@ keymap_toggle_chat (Toggle chat log) key SYSTEM_SCANCODE_59
 
 keymap_console (Toggle large chat console) key SYSTEM_SCANCODE_67
 
-keymap_toggle_fog (Toggle fog) key SYSTEM_SCANCODE_15
+keymap_toggle_fog (Toggle fog) key SYSTEM_SCANCODE_13
 
 keymap_toggle_debug (Toggle debug info) key SYSTEM_SCANCODE_60
 

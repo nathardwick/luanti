@@ -156,7 +156,7 @@ void set_default_settings()
 
 	settings->setDefault("keymap_freemove", "SYSTEM_SCANCODE_14|GAMEPAD_BUTTON_13"); // KEY_KEY_K|D-Pad Left
 	settings->setDefault("keymap_pitchmove", "");
-	settings->setDefault("keymap_fastmove", "SYSTEM_SCANCODE_228"); // Right Ctrl (ShedCraft: Thanks's)
+	settings->setDefault("keymap_fastmove", "SYSTEM_SCANCODE_15"); // KEY_KEY_L (ShedCraft: Thanks's)
 	settings->setDefault("keymap_noclip", "SYSTEM_SCANCODE_11"); // KEY_KEY_H
 	settings->setDefault("keymap_hotbar_next", "SYSTEM_SCANCODE_17|GAMEPAD_BUTTON_10"); // KEY_KEY_N|Gamepad RB
 	settings->setDefault("keymap_hotbar_previous", "SYSTEM_SCANCODE_5|GAMEPAD_BUTTON_9"); // KEY_KEY_B|Gamepad LB
@@ -167,7 +167,7 @@ void set_default_settings()
 	settings->setDefault("keymap_toggle_block_bounds", "");
 	settings->setDefault("keymap_toggle_hud", "SYSTEM_SCANCODE_58"); // KEY_F1
 	settings->setDefault("keymap_toggle_chat", "SYSTEM_SCANCODE_59"); // KEY_F2
-	settings->setDefault("keymap_toggle_fog", "SYSTEM_SCANCODE_15"); // KEY_KEY_L (ShedCraft: Thanks's)
+	settings->setDefault("keymap_toggle_fog", "SYSTEM_SCANCODE_13"); // KEY_KEY_J (ShedCraft: L switches fast)
 #ifndef NDEBUG
 	settings->setDefault("keymap_toggle_update_camera", "SYSTEM_SCANCODE_61"); // KEY_F4
 #else
