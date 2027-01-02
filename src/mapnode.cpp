@@ -472,6 +472,14 @@ u8 MapNode::getLevel(const NodeDefManager *nodemgr) const
 		if (level)
 			return level;
 	}
+	// ShedCraft: a node stuck to a face (wallmounted) keeps its face in the
+	// low 3 bits of param2, and a leveled box its height in the other 5, in
+	// sixteenths of a node. 0 there is the height in its definition.
+	if (f.param_type_2 == CPT2_WALLMOUNTED && f.node_box.type == NODEBOX_LEVELED) {
+		u8 level = (getParam2() >> 3) * 4;
+		if (level)
+			return std::min(level, f.leveled_max);
+	}
 	// Return static value from nodedef if param2 isn't used for level
 	if (f.leveled > f.leveled_max)
 		return f.leveled_max;
