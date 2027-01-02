@@ -1786,6 +1786,15 @@ void MapblockMeshGenerator::drawAllfacesNode()
 	drawAutoLightedCuboid(box, tiles, 6);
 }
 
+// ShedCraft: is an opaque covering over a whole face of this node drawn
+// instead of the face (flush with it), rather than just off it? Not on a
+// connected nodebox, whose boxes depend on what's next to it.
+static bool covering_replaces_face(const ContentFeatures &f)
+{
+	return f.drawtype == NDT_NORMAL || f.drawtype == NDT_PLANTLIKE_ROOTED ||
+			(f.drawtype == NDT_NODEBOX && f.node_box.type != NODEBOX_CONNECTED);
+}
+
 void MapblockMeshGenerator::drawNodeboxNode()
 {
 	TileSpec tiles[6];
@@ -1840,6 +1849,17 @@ void MapblockMeshGenerator::drawNodeboxNode()
 	masks.reserve(boxes.size());
 	for (const auto &box : boxes)
 		masks.push_back(getNodeBoxMask(box, solid_neighbors, sametype_neighbors));
+
+	// ShedCraft: leave out the faces a covering is drawn instead of.
+	if (!covered_faces.empty() && covering_replaces_face(*cur_node.f)) {
+		u8 covered = 0;
+		for (int face = 0; face < 6; face++) {
+			if (covered_faces.count(covering_face_key(blockpos_nodes + cur_node.p, face)))
+				covered |= 1 << face;
+		}
+		for (u8 &mask : masks)
+			mask |= covered;
+	}
 
 	bool is_transparent = false;
 	for (const TileSpec &tile : tiles) {
@@ -2098,10 +2118,10 @@ void MapblockMeshGenerator::findCoveredFaces()
 			continue;
 		bool opaque = c.picture_opaque;
 		if (line.picture.empty()) {
-			// The face's own picture, painted: opaque if the node is a plain
-			// opaque cube, whose face it would draw again.
+			// The face's own picture, painted: opaque if the node is, as it
+			// would draw the face again.
 			const ContentFeatures &f = nodedef->get(data->m_vmanip.getNodeNoExNoEmerge(c.pos));
-			opaque = f.drawtype == NDT_NORMAL && f.alpha == ALPHAMODE_OPAQUE;
+			opaque = (f.drawtype == NDT_NORMAL || f.drawtype == NDT_NODEBOX) && f.alpha == ALPHAMODE_OPAQUE;
 		}
 		if (!opaque)
 			continue;
@@ -2236,13 +2256,13 @@ void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
 	};
 
 	// How far off the face. An opaque covering over the whole face of a plain
-	// cube is drawn instead of that face (drawSolidNode leaves the face out),
+	// cube or a nodebox is drawn instead of that face (drawSolidNode and
+	// drawNodeboxNode leave the face out),
 	// so it goes exactly where the face was: flush, with no strip to see
 	// through at its edges. Other nodes keep their own face, so theirs needs
 	// the gap.
 	int on_top = c.layer + 1; // how many lines up from what's flush
-	const NodeDrawType drawtype = nodedef->get(n).drawtype;
-	if (drawtype == NDT_NORMAL || drawtype == NDT_PLANTLIKE_ROOTED) {
+	if (covering_replaces_face(nodedef->get(n))) {
 		auto it = covered_faces.find(covering_face_key(c.pos, line.face));
 		if (it != covered_faces.end())
 			on_top = c.layer - it->second;
