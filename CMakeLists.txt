@@ -18,8 +18,8 @@ set(VERSION_MINOR 18)
 set(VERSION_PATCH 1)
 # ShedCraft: the engine number, the one place it is set (ShedCraft's
 # docs/dev/ENGINE.md). Engine 1 is "shedcraft1", engine 2 "shedcraft2",
-# engine 3 "shedcraft3". The game reads it from core.get_version().string.
-set(VERSION_EXTRA "shedcraft3" CACHE STRING "Stuff to append to version string")
+# engine 3 "shedcraft3", engine 4 "shedcraft4". The game reads it from core.get_version().string.
+set(VERSION_EXTRA "shedcraft4" CACHE STRING "Stuff to append to version string")
 
 # Change to false for releases
 set(DEVELOPMENT_BUILD FALSE)

@@ -2128,8 +2128,12 @@ void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
 	const MapNode neighbor = data->m_vmanip.getNodeNoExNoEmerge(c.pos + dir);
 	if (n.getContent() == CONTENT_IGNORE || neighbor.getContent() == CONTENT_IGNORE)
 		return;
-	if (NDT_solidness[nodedef->get(neighbor).drawtype] == 2)
-		return; // hidden behind an opaque node, like the face itself
+	// Behind an opaque node, like the face itself. (A nodebox's faces that are
+	// set back from the node's edge, such as the top of a slab, still show.)
+	const bool face_hidden = NDT_solidness[nodedef->get(neighbor).drawtype] == 2;
+	const bool on_nodebox = nodedef->get(n).drawtype == NDT_NODEBOX;
+	if (face_hidden && !on_nodebox)
+		return;
 	if (!covered_faces.empty()) {
 		auto it = covered_faces.find(covering_face_key(c.pos, line.face));
 		if (it != covered_faces.end() && c.layer < it->second)
@@ -2182,18 +2186,34 @@ void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
 	const f32 u0 = (f32)tile_x / line.tiles_w, u1 = (f32)(tile_x + 1) / line.tiles_w;
 	const f32 v0 = (f32)tile_y / line.tiles_h, v1 = (f32)(tile_y + 1) / line.tiles_h;
 
-	// The corners, in sixteenths across (s) and up (t) the face: bottom
-	// left, bottom right, top right, top left (part= picks a smaller area).
-	const f32 s_at[4] = {line.part[0] / 16.0f, line.part[2] / 16.0f,
-			line.part[2] / 16.0f, line.part[0] / 16.0f};
-	const f32 t_at[4] = {line.part[1] / 16.0f, line.part[1] / 16.0f,
-			line.part[3] / 16.0f, line.part[3] / 16.0f};
+	// The flat pieces to draw: one for a whole node, and one for each box of
+	// a nodebox that has something showing this way.
+	std::vector<CoveringPiece> pieces;
+	const CoveringPiece whole{line.part[0] / 16.0f, line.part[1] / 16.0f,
+			line.part[2] / 16.0f, line.part[3] / 16.0f, 0.5f};
+	if (on_nodebox) {
+		std::vector<aabb3f> boxes;
+		n.getNodeBoxes(nodedef, &boxes);
+		pieces = covering_pieces(boxes, dir, right, up, whole, face_hidden);
+		if (pieces.empty())
+			return;
+	} else {
+		pieces.push_back(whole);
+	}
 
 	// Light: the face's own, flat or smooth. Smooth light is worked out at the
 	// face's four corners the way drawSolidNode does, then blended across.
 	const v3f normal(dir.X, dir.Y, dir.Z);
 	LightPair corner_light[4]; // at s,t = 0,0  1,0  1,1  0,1
-	if (data->m_smooth_lighting) {
+	if (on_nodebox) {
+		// A nodebox is lit from inside its own space (drawAutoLightedCuboid),
+		// so its coverings are too, further down.
+		cur_node.p = c.pos - blockpos_nodes;
+		cur_node.n = n;
+		cur_node.f = &nodedef->get(n);
+		if (data->m_smooth_lighting)
+			getSmoothLightFrame();
+	} else if (data->m_smooth_lighting) {
 		const v3s16 p2 = c.pos + dir;
 		const int sign_s[4] = {-1, 1, 1, -1}, sign_t[4] = {-1, -1, 1, 1};
 		for (int k = 0; k < 4; k++) {
@@ -2230,40 +2250,59 @@ void MapblockMeshGenerator::drawCovering(const CoveringFace &c)
 	// The first line above that stands one picture_gap off it. Each one after
 	// adds only a small part of that, so marks over marks don't build up into
 	// a lump, but still draw in order.
-	f32 out = 0.5f;
+	f32 off = 0.0f;
 	if (on_top > 0)
-		out += data->m_picture_gap * (1.0f + COVERINGS_STACK_STEP * (on_top - 1));
-	const v3f centre = intToFloat(c.pos - blockpos_nodes, BS) + normal * (out * BS);
+		off = data->m_picture_gap * (1.0f + COVERINGS_STACK_STEP * (on_top - 1));
+	const v3f node_centre = intToFloat(c.pos - blockpos_nodes, BS);
 	const v3f rightf(right.X, right.Y, right.Z), upf(up.X, up.Y, up.Z);
 
-	video::S3DVertex vertices[4];
-	LightPair vertex_light[4];
-	for (int k = 0; k < 4; k++) {
-		const f32 s = s_at[k], t = t_at[k];
-		// Texture position across the face (0 to 1, from the top left),
-		// turned like the node's own face when it's the node's picture.
-		v2f uv(s, 1 - t);
-		if (own_picture) {
-			switch (tile.rotation) {
-			case TileRotation::None: break;
-			case TileRotation::R90:  uv.set(1 - uv.Y, uv.X); break;
-			case TileRotation::R180: uv.set(1 - uv.X, 1 - uv.Y); break;
-			case TileRotation::R270: uv.set(uv.Y, 1 - uv.X); break;
+	for (const CoveringPiece &piece : pieces) {
+		// The piece's corners across (s) and up (t) the face: bottom left,
+		// bottom right, top right, top left.
+		const f32 s_at[4] = {piece.s0, piece.s1, piece.s1, piece.s0};
+		const f32 t_at[4] = {piece.t0, piece.t0, piece.t1, piece.t1};
+
+		video::S3DVertex vertices[4];
+		LightPair vertex_light[4];
+		for (int k = 0; k < 4; k++) {
+			const f32 s = s_at[k], t = t_at[k];
+			// Texture position across the face (0 to 1, from the top left),
+			// turned like the node's own face when it's the node's picture.
+			v2f uv(s, 1 - t);
+			if (own_picture) {
+				switch (tile.rotation) {
+				case TileRotation::None: break;
+				case TileRotation::R90:  uv.set(1 - uv.Y, uv.X); break;
+				case TileRotation::R180: uv.set(1 - uv.X, 1 - uv.Y); break;
+				case TileRotation::R270: uv.set(uv.Y, 1 - uv.X); break;
+				}
 			}
+			const v2f tc(u0 + uv.X * (u1 - u0), v0 + uv.Y * (v1 - v0));
+
+			// Where the corner is on the node itself, and then off it.
+			const v3f on_node = normal * (piece.depth * BS) +
+					rightf * ((s - 0.5f) * BS) + upf * ((t - 0.5f) * BS);
+			u8 light_source = 0;
+			if (on_nodebox) {
+				light_source = cur_node.f->light_source;
+				vertex_light[k] = data->m_smooth_lighting ?
+						blendLight(on_node).getPair(MYMAX(0.0f, normal.Y)) :
+						LightPair(getInteriorLight(n, 0, nodedef));
+			} else {
+				vertex_light[k] = light_at(s, t);
+			}
+			video::SColor color = encode_light(vertex_light[k], light_source);
+			if (!light_source)
+				applyFacesShading(color, normal);
+			vertices[k] = video::S3DVertex(node_centre + on_node + normal * (off * BS),
+					normal, color, tc);
 		}
-		const v2f tc(u0 + uv.X * (u1 - u0), v0 + uv.Y * (v1 - v0));
 
-		vertex_light[k] = light_at(s, t);
-		video::SColor color = encode_light(vertex_light[k], 0);
-		applyFacesShading(color, normal);
-		const v3f pos = centre + rightf * ((s - 0.5f) * BS) + upf * ((t - 0.5f) * BS);
-		vertices[k] = video::S3DVertex(pos, normal, color, tc);
+		// Split the quad along the diagonal that suits its light best, as a
+		// node's face does. Wound so the front faces outwards.
+		static constexpr u16 indices_02[6] = {2, 1, 0, 0, 3, 2};
+		static constexpr u16 indices_13[6] = {3, 1, 0, 2, 1, 3};
+		const bool diag13 = getSmoothLightingQuadDiagonal(vertex_light) == QuadDiagonal::Diag13;
+		collector->append(tile, vertices, 4, diag13 ? indices_13 : indices_02, 6);
 	}
-
-	// Split the quad along the diagonal that suits its light best, as a
-	// node's face does. Wound so the front faces outwards.
-	static constexpr u16 indices_02[6] = {2, 1, 0, 0, 3, 2};
-	static constexpr u16 indices_13[6] = {3, 1, 0, 2, 1, 3};
-	const bool diag13 = getSmoothLightingQuadDiagonal(vertex_light) == QuadDiagonal::Diag13;
-	collector->append(tile, vertices, 4, diag13 ? indices_13 : indices_02, 6);
 }

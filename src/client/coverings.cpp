@@ -4,7 +4,9 @@
 // ShedCraft (job 484): reading covering lines. See coverings.h.
 
 #include "client/coverings.h"
+#include "constants.h"
 #include "util/string.h"
+#include <algorithm>
 #include <sstream>
 
 const char *const COVERINGS_META_KEY = "coverings";
@@ -148,4 +150,51 @@ std::vector<CoveringLine> parse_coverings(const std::string &text,
 	if (skipped)
 		*skipped = bad;
 	return lines;
+}
+
+// How far a box reaches along one of the six ways, in nodes from the middle:
+// from `from` to `to`, `to` being the far side that way.
+static void box_along(const aabb3f &box, v3s16 way, f32 &from, f32 &to)
+{
+	const v3f w(way.X, way.Y, way.Z);
+	const f32 a = box.MinEdge.dotProduct(w) / BS, b = box.MaxEdge.dotProduct(w) / BS;
+	from = std::min(a, b);
+	to = std::max(a, b);
+}
+
+std::vector<CoveringPiece> covering_pieces(const std::vector<aabb3f> &boxes,
+		v3s16 dir, v3s16 right, v3s16 up, const CoveringPiece &part, bool edge_hidden)
+{
+	constexpr f32 tiny = 0.001f;
+	// Each box seen from in front of the face.
+	struct Seen { f32 s0, s1, t0, t1, back, front; };
+	std::vector<Seen> seen;
+	for (const aabb3f &box : boxes) {
+		Seen b;
+		box_along(box, right, b.s0, b.s1);
+		box_along(box, up, b.t0, b.t1);
+		box_along(box, dir, b.back, b.front);
+		b.s0 += 0.5f; b.s1 += 0.5f; b.t0 += 0.5f; b.t1 += 0.5f;
+		seen.push_back(b);
+	}
+
+	std::vector<CoveringPiece> pieces;
+	for (const Seen &b : seen) {
+		if (edge_hidden && b.front > 0.5f - tiny)
+			continue;
+		const CoveringPiece piece{std::max(b.s0, part.s0), std::max(b.t0, part.t0),
+				std::min(b.s1, part.s1), std::min(b.t1, part.t1), b.front};
+		if (piece.s1 - piece.s0 < tiny || piece.t1 - piece.t0 < tiny)
+			continue;
+		// Wholly inside another box, or behind it: never seen.
+		bool inside = false;
+		for (const Seen &o : seen) {
+			inside = inside || (o.back < b.front + tiny && o.front > b.front + tiny &&
+					o.s0 < piece.s0 + tiny && o.s1 > piece.s1 - tiny &&
+					o.t0 < piece.t0 + tiny && o.t1 > piece.t1 - tiny);
+		}
+		if (!inside)
+			pieces.push_back(piece);
+	}
+	return pieces;
 }

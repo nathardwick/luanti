@@ -5,7 +5,10 @@
 
 #include "test.h"
 
+#include <cmath>
+
 #include "client/coverings.h"
+#include "constants.h"
 
 class TestCoverings : public TestBase
 {
@@ -18,6 +21,7 @@ public:
 	void testPlainLines();
 	void testOptions();
 	void testBadLines();
+	void testPieces();
 };
 
 static TestCoverings g_test_instance;
@@ -27,6 +31,7 @@ void TestCoverings::runTests(IGameDef *gamedef)
 	TEST(testPlainLines);
 	TEST(testOptions);
 	TEST(testBadLines);
+	TEST(testPieces);
 }
 
 void TestCoverings::testPlainLines()
@@ -106,4 +111,43 @@ void TestCoverings::testBadLines()
 	UASSERTEQ(size_t, lines.size(), 1);
 	UASSERT(lines[0].picture == "good.png");
 	UASSERT(error.find("sideways") != std::string::npos);
+}
+
+void TestCoverings::testPieces()
+{
+	const CoveringPiece whole{0, 0, 1, 1, 0.5f};
+	const v3s16 x(1, 0, 0), y(0, 1, 0), z(0, 0, 1);
+	// Stairs: a slab with half a slab on top at the back (+Z).
+	std::vector<aabb3f> stairs = {
+		aabb3f(-0.5f * BS, -0.5f * BS, -0.5f * BS, 0.5f * BS, 0, 0.5f * BS),
+		aabb3f(-0.5f * BS, 0, 0, 0.5f * BS, 0.5f * BS, 0.5f * BS),
+	};
+
+	// Up: both treads, the low one half way down the node.
+	auto up = covering_pieces(stairs, y, x, z, whole, false);
+	UASSERTEQ(size_t, up.size(), 2);
+	UASSERT(std::fabs(up[0].depth) < 0.01f);
+	UASSERT(std::fabs(up[1].depth - 0.5f) < 0.01f);
+	UASSERT(std::fabs(up[1].t0 - 0.5f) < 0.01f && std::fabs(up[1].t1 - 1) < 0.01f);
+	// With a block above, only the low one shows.
+	up = covering_pieces(stairs, y, x, z, whole, true);
+	UASSERTEQ(size_t, up.size(), 1);
+	UASSERT(std::fabs(up[0].depth) < 0.01f);
+
+	// Down: the bottom. The underside of the top step is inside the slab.
+	auto down = covering_pieces(stairs, -y, x, -z, whole, false);
+	UASSERTEQ(size_t, down.size(), 1);
+	UASSERT(std::fabs(down[0].depth - 0.5f) < 0.01f);
+
+	// The front (-Z): the two risers, the upper one set back.
+	auto front = covering_pieces(stairs, -z, x, y, whole, false);
+	UASSERTEQ(size_t, front.size(), 2);
+	UASSERT(std::fabs(front[0].t1 - 0.5f) < 0.01f);
+	UASSERT(std::fabs(front[1].t0 - 0.5f) < 0.01f);
+	UASSERT(std::fabs(front[1].depth) < 0.01f);
+
+	// part= cuts them: the left half, of both.
+	auto half = covering_pieces(stairs, -z, x, y, CoveringPiece{0, 0, 0.5f, 1, 0.5f}, false);
+	UASSERTEQ(size_t, half.size(), 2);
+	UASSERT(std::fabs(half[0].s1 - 0.5f) < 0.01f);
 }

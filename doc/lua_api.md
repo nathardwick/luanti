@@ -2942,7 +2942,7 @@ meta:from_table({
 Coverings
 ---------
 
-ShedCraft engine 3 only (not in Luanti).
+ShedCraft engine 3 and newer (not in Luanti).
 
 A covering is a picture drawn on one face of a node, such as wallpaper,
 a carpet, a stain or graffiti. It is not a node: it takes no space, adds no
@@ -2988,6 +2988,12 @@ off what is under it (a client setting, default 0.0125, which is 0.2/16), the
 closest that doesn't flicker; signlike nodes use the same distance. Each line
 on top of that adds only a quarter of `picture_gap`, so marks over marks look
 flat.
+
+On a nodebox (a slab, stairs, a panel), a covering follows its shape, from
+ShedCraft engine 4: each box whose face looks that way gets the part of the
+picture that lands on it, at its own depth. So `up` on stairs covers both
+treads, and an opaque node next to it hides only what is at the node's edge.
+Engine 3 draws the whole picture at the node's edge, where it floats.
 
 Changing `coverings` redraws the node at once, and metadata that
 becomes empty is sent to players (in Luanti it isn't, so a removed covering

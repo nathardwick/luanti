@@ -24,6 +24,7 @@
 #include "irrlichttypes.h"
 #include "irr_v3d.h"
 #include <SColor.h>
+#include "irr_aabb3d.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -92,6 +93,25 @@ struct CoveringFace
 // afterwards, so mesh threads can share it without locking.
 using CoveringList = std::vector<CoveringFace>;
 using CoveringListPtr = std::shared_ptr<const CoveringList>;
+
+// One flat piece of a covering, as seen from in front of its face: from s0 to
+// s1 across and t0 to t1 up (0 to 1, from the bottom left), and how far out
+// from the middle of the node it is (0.5 is the node's edge).
+struct CoveringPiece
+{
+	f32 s0, t0, s1, t1;
+	f32 depth;
+};
+
+/*
+	The pieces of a covering on a nodebox (a slab, stairs, a panel): one for
+	each of its boxes (in BS units, already turned) whose face looks along
+	`dir`, cut to fit the box and to `part`. Left out are faces wholly inside
+	another of the boxes, and, when `edge_hidden`, those at the node's edge (an
+	opaque node is next to them). `right` and `up` are the picture's own.
+*/
+std::vector<CoveringPiece> covering_pieces(const std::vector<aabb3f> &boxes,
+		v3s16 dir, v3s16 right, v3s16 up, const CoveringPiece &part, bool edge_hidden);
 
 // A key for one face of one node: its position and face (0 to 5).
 inline u64 covering_face_key(v3s16 pos, u8 face)
