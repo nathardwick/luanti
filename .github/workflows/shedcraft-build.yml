@@ -155,14 +155,29 @@ jobs:
           ./build/macos/luanti.app/Contents/MacOS/luanti --version | tee version.txt
           grep -q "${{ needs.check.outputs.extra }}" version.txt
 
-      # Zipping the .app keeps its file permissions.
-      - name: Zip
+      # Sign the whole app, not only the program in it, or macOS's check of
+      # it fails ("code has no resources but signature indicates they must be
+      # present"). "-" is a signature with no Apple account behind it, so the
+      # first opening still needs right-click, Open. Then zip it with ditto,
+      # which keeps what the signature covers, and check what was zipped.
+      - name: Sign and zip
         run: |
-          cd build
-          rm -rf macos
-          cpack -G ZIP -B macos
-          set -- macos/*.zip
-          mv "$1" "${1%.zip}-mac-${arch}.zip"
+          extra="${{ needs.check.outputs.extra }}"
+          cd build/macos
+          codesign --force --deep -s - --entitlements ../../misc/macos/entitlements/debug.entitlements luanti.app
+          zip="luanti-${{ needs.check.outputs.base }}-${extra}-osx-mac-${arch}.zip"
+          ditto -c -k --keepParent luanti.app "$zip"
+          dest=$(mktemp -d)
+          ditto -x -k "$zip" "$dest"
+          codesign --verify --deep --strict --verbose=2 "$dest/luanti.app"
+          "$dest/luanti.app/Contents/MacOS/luanti" --version | grep "$extra"
+
+      # The last step needs gh, which engine 3's Mac job didn't have. Found
+      # out here on every build, not half an hour into a release.
+      - name: GitHub's command line tool is there
+        run: |
+          command -v gh || brew install gh
+          gh --version
 
       - uses: actions/upload-artifact@v7
         with:
